@@ -1,0 +1,18 @@
+DisplayProfile MAX
+Copyright (C) 2026 1jkohl068
+https://github.com/1jkohl068/DisplayProfileMAX
+
+All DisplayProfile MAX project files, including the editor, tray app, setup,
+icon, documentation, tests and build scripts, are licensed under the
+GNU General Public License version 3 only (GPL-3.0-only). See LICENSE.
+This software is distributed without warranty.
+
+Under GPLv3 section 7(b), preserve this reasonable attribution in the
+material or in the appropriate legal notices displayed by works containing it:
+"DisplayProfile MAX by 1jkohl068 — https://github.com/1jkohl068/DisplayProfileMAX".
+
+External tools, system libraries and user-created profiles and scripts
+are not licensed by this notice. MinGW-w64 and GCC runtime components
+retain their own copyrights and applicable runtime exceptions.
+
+Manrope in website/ remains under the SIL Open Font License in website/OFL.txt.

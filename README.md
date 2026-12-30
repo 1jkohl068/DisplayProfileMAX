@@ -1,0 +1,148 @@
+# What is DisplayProfile MAX?
+
+DisplayProfile MAX is a lightweight Windows utility that lets you switch between custom desktop configurations with a single keyboard shortcut. Whether you're gaming at your desk, playing from the couch, working, or watching movies, DisplayProfile MAX can automatically configure your monitors, audio output, Bluetooth devices, and running applications to suit your needs. Create, customize, and share profiles while keeping resource usage minimal.
+
+**Windows 11 x64** · [Downloads](https://github.com/1jkohl068/DisplayProfileMAX/releases) · [Source license](LICENSE)
+
+**[Download DisplayProfile MAX Beta 0.7](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.7.0-beta)** for Windows 11 x64. Exit any previous tray process before installing.
+
+## Features
+
+- **Profile builder** — choose your steps, drag them into order or use the move buttons. Review every change before saving. Apply immediately is optional.
+- **Displays** — select connected screens, turn others off and choose the primary monitor. DisplayProfile MAX uses local positions and display modes. Changed layouts have a 15-second confirmation timer.
+- **Bluetooth and sound** — reconnect a paired device and switch playback and communications output.
+- **Applications** — choose running programs or browse for an executable. Open an app once, request a normal close or force it to exit.
+- **Steam** — open or close Steam, enter or exit Big Picture and return to the previous profile with a shortcut.
+- **Shortcuts and recovery** — check conflicts in Shortcut Manager and restore supported startup settings from the tray menu or keyboard.
+- **Sharing** — export individual profiles, preview imports and optionally open `.dpmax` files from Explorer.
+- **Tray and setup** — close the editor while shortcuts keep working. Choose the installation folder, run at sign-in, edit the default profile, check for updates or reset all profiles.
+
+### Optional steps
+
+All 15 start unchecked. Click **Choose features...** on the Profiles screen. Hover over a **?** for help. Check the steps you want and arrange them in the order you prefer. Name and review stay at the beginning and end. When you edit a profile, its existing settings stay visible even if you hid those steps for new profiles.
+
+| Step | What you can do |
+| --- | --- |
+| Automatic app switching | Switch when a specific program starts or exits. The tray checks every two seconds. |
+| Window positioning | Remember the size and position of the first matching visible window and restore it when the profile runs. |
+| HDR | Request HDR on or off for a supported monitor. |
+| Display modes and scaling | Set resolution, refresh rate, orientation and scale in Windows, then save the current mode for a monitor. |
+| Microphone | Choose the default recording and communications input. |
+| Per-app volume | Set the volume of an application's active playback sessions. |
+| Controller shortcuts | Assign a supported XInput button combination. Games still receive the buttons. |
+| Power plan | Select an installed Windows power plan. |
+| Custom scripts | Run a trusted PowerShell or batch file under your Windows account. |
+| RGB lighting | Load an OpenRGB lighting profile using a separate OpenRGB installation. |
+| Daily schedule | Apply a profile at a local time while the tray app is running. |
+| Monitor brightness | Set brightness on an external monitor with DDC/CI enabled. |
+| Stream Deck | Save the profile, choose **Edit → Create Stream Deck shortcut** and assign the resulting shortcut to **System → Open** in Stream Deck. |
+| Profile cycling | Press **Ctrl + Shift + F9** to advance through included profiles in list order. |
+| Do not disturb | Toggle notifications through the English Windows 11 Settings interface. This opens Settings. |
+
+Saving a trigger starts monitoring it. Hiding a step changes the builder only. To stop a saved automation, edit the profile and remove its rule.
+
+## Resource usage
+
+| State | Memory | CPU | VRAM |
+| --- | ---: | ---: | ---: |
+| UI open | 5 MB | 0% | 0 MB |
+| UI closed, tray app running | 2 MB | 0% | 0 MB |
+
+These are idle figures supplied by the project owner. They have not been independently measured for the Beta 0.7. Hardware, polling for triggers and active switches can change usage.
+
+## Privacy and permissions
+
+- **Local storage.** Profiles, shortcuts, builder preferences, display settings and the startup snapshot live under `%LOCALAPPDATA%\DisplayProfileMAXData`. Exports are readable files that may include your Windows username in paths, device identifiers, app names and script locations. Review them before sharing.
+- **Windows access.** DisplayProfile MAX queries displays, paired devices, audio endpoints, running apps, window information and power plans for the features you use. It can change settings, launch or close programs and move windows. Do not disturb uses Windows UI Automation to find the Settings toggle.
+- **Input.** Windows registers global shortcuts. DisplayProfile MAX does not record what you type, capture screen contents, record audio or video, or read browser history. It checks controller buttons only when a controller rule is saved.
+- **Network.** There is no account, analytics, telemetry or cloud profile sync. **File → Check for updates** contacts GitHub, which receives standard connection information including your IP address. Downloads require your approval. DisplayProfile MAX does not upload profiles or process lists. Apps, scripts and external tools you run have their own access and network behavior.
+- **Trust.** Only import profiles you trust. Review executable paths before applying one. Imports strip scripts, RGB commands, automatic triggers, controller shortcuts, cycling and Stream Deck activation. Force exit becomes a normal close. Locally configured scripts can access anything your account can access.
+
+## Before installing
+
+Exit the old tray app and back up your data folder before testing this unsigned beta. Older versions cannot read profiles saved with the new optional actions. The installer and both programs are built from this repository.
+
+**File** contains sign-in, updates, About, reset and close. **Edit** contains import, export, Stream Deck shortcuts, feature selection and Shortcut Manager.
+
+## Get started
+
+1. Run **DisplayProfileMAXSetup.exe**. Choose an installation folder or keep the default `C:\Program Files\DisplayProfile MAX`. Browse appends a DisplayProfile MAX subfolder. You can edit the final path. Approve the Windows elevation prompt if the folder requires it.
+   - Select **Start DisplayProfile MAX when I sign in** for automatic startup.
+   - Select **Open .dpmax files with DisplayProfile MAX** to open profiles from File Explorer. If Windows already has a different default, use **Open with** and select DisplayProfileMAX.UI.exe in the installation folder.
+   - Setup adds a Start menu shortcut. Run setup again to update or remove the program.
+2. Click the tray icon and choose **Create new profile**. Name it and optionally assign Ctrl + Alt with a letter or number.
+3. Choose any display, Bluetooth, sound, app or Steam actions you want. On the review screen, check **Apply immediately after saving** to switch as soon as the save succeeds. This is unchecked on each visit. Otherwise click **Apply** or double-click the profile when ready. You can close an unchanged draft without a discard prompt.
+4. Close the editor. DisplayProfileMAX.UI.exe exits and DisplayProfileMAX.exe continues listening for shortcuts. Right-click the tray icon and choose **Exit DisplayProfile MAX** to stop both.
+
+The first profile is always the default. Initially it does nothing. Editing it changes what will run at sign-in when startup is enabled. Launching from Start opens the editor. The selected profile identifies the last selection, not a live reading of Windows settings. An empty profile leaves everything as it is unless automatic Big Picture exit is enabled. To return to a specific desktop, choose its displays in a profile.
+
+## Reset all functions
+
+DisplayProfile MAX records the active display paths, modes, positions, primary display, rotation, refresh timing and effective DPI in `%LOCALAPPDATA%\DisplayProfileMAXData\startup-displays.bin` when the tray process starts. It does this before applying the sign-in profile. Opening or closing the editor leaves this snapshot alone. Exiting and relaunching the tray app replaces it with a new baseline. Recovery uses an in-memory copy of the same data.
+
+Press **Ctrl + Alt + F11** or right-click the tray icon and choose **Reset all functions**. This also cancels a pending display confirmation. You can change the key in **Shortcut Manager**. Saved profiles and shortcuts stay intact. **File → Reset all profiles** deletes profiles instead.
+
+- DisplayProfile MAX restores the startup display arrangement and attempts to undo supported settings changed by profiles. It records the initial audio and microphone defaults for each Windows role, power plan, accessible monitor brightness and HDR, Bluetooth connections and Steam state in `startup-functions.dat` alongside the display snapshot.
+- Running program paths, visible window positions and per-session volume levels stay in memory. A window, session or monitor first available later is sampled before the first change. Do not disturb is read before its first change so launching DisplayProfile MAX does not open Windows Settings.
+- Recovery can request a normal close for apps it launched and reopen programs it closed that were running at startup. It cannot recover documents, arguments or lost work. Reset never force-quits an app. Automatic app triggers ignore changes during reset and for five seconds afterward.
+- Steam state detection and connection recovery depend on the client and hardware. Classic Bluetooth disconnections can require manual action. Scripts have no general undo operation. Restore OpenRGB presets manually. Open **Last switch warnings** in the tray for problems.
+- Windows controls scaling. DisplayProfile MAX checks the restored settings and attempts to return to the preceding layout if verification fails. If monitors were unplugged, reconnect them. **Extend all displays** in the tray and Windows' **Win + P** are fallback options.
+- If startup capture fails, DisplayProfile MAX reports the problem and skips the sign-in profile. Restart the tray after checking your displays.
+
+## Shortcut Manager
+
+Open **Shortcut Manager**. Every profile is listed below the system actions, including those marked **Unassigned**. Select an action or profile, choose modifiers and a key, and click **Save shortcut**. For recovery, **Default** selects Ctrl + Alt + F11. Extend starts unassigned. Return from Big Picture defaults to Ctrl + Alt + F10 and is active when a profile opens Big Picture.
+
+DisplayProfile MAX rejects duplicate combinations, reserved keys and plain typing keys. It asks Windows to register a replacement before releasing your existing shortcut. Shortcuts already taken at startup are marked unavailable. Other apps can still use private or game-specific input handlers that Windows cannot report. Profile keys travel with exports. Recovery and other system shortcuts stay on this PC in `%LOCALAPPDATA%\DisplayProfileMAXData\shortcuts.dat`.
+
+## What profiles can do
+
+- **Displays** lists connected screens reported by Windows, including available disabled targets. Turn on **Choose displays for this profile**, check the monitors you want enabled, then use the **Primary display** dropdown. You can also select a row and click **Make primary** to enable that display and set it as primary. **Windows now** shows the current desktop. **This profile** previews the result. All unchecked screens will be disabled. Leave the option off to preserve the current desktop. Use **Refresh** after plugging in or waking a monitor. A sleeping display that stops reporting its connection may be missing.
+- **Placement and modes** use the current Windows arrangement and the last observed positions of disabled monitors. Changing the primary translates the origin while keeping relative offsets. Enable each monitor once in Windows while DisplayProfile MAX is running. If a monitor is missing, positions overlap or Windows rejects a gap, the switch can fail. DisplayProfile MAX checks the result and requests rollback if it differs. Scale changes use an undocumented Windows interface and may be unavailable on some systems.
+- **Bluetooth** tries to reconnect a paired device before switching sound. Prefer the audio entry for headphones. The classic entry requests supported installed services, which may have no effect if already enabled. Controllers may need waking or manual connection. LE-only devices may be absent. Check the tray menu for warnings.
+- **Sound** changes playback and communications defaults through Windows' undocumented PolicyConfig interface. Connect the device before configuring its output and use Refresh devices.
+- **Apps** opens a searchable list of running programs for Open app, Close app and Force exit. Programs with visible windows appear first, followed by background apps. Multiple processes from one executable share a row. Check the path below the list, then double-click a row or choose **Select app**. Use **Refresh** to rescan or **Browse for .exe...** to choose a file manually.
+- **Open app** checks the current Windows session before each launch, including tray apps. It compares full paths and, when available, file identities. A different program with the same filename in another directory can still open. If Windows blocks a matching process lookup, DisplayProfile MAX skips the launch and reports a warning. Repeated launches are suppressed for five seconds while an app starts. If an app uses a separate launcher that exits, choose the actual running program from the list.
+- **Close app** requests a normal close for visible windows. A program may remain in the tray. **Force exit** can lose unsaved work. Use it only when necessary.
+- **Steam and Big Picture** lets a profile open or close Steam, enter or exit Big Picture, or leave Steam unchanged. Closing Steam requests a normal client exit and can interrupt games. With an Open Big Picture profile configured, Ctrl + Alt + F10 reapplies the previous profile.
+- **Options → Automatically close Steam Big Picture** starts off. Turn it on to exit Big Picture when switching directly from an Open Big Picture profile to one set to Leave unchanged. Explicit Steam actions take priority.
+- **Steam Input** users can assign a DisplayProfile MAX keyboard shortcut to a controller button in Steam's layout editor. DisplayProfile MAX does not modify Steam layouts or read account credentials.
+
+## Updates
+
+Choose **File → Check for updates**. This contacts the latest stable release endpoint for [1jkohl068/DisplayProfileMAX](https://github.com/1jkohl068/DisplayProfileMAX/releases). No scheduled checks run in the tray. If you approve a newer build, DisplayProfile MAX downloads the installer over HTTPS, checks the SHA-256 digest provided by GitHub, opens setup and requests that the tray app exit. Choose **Update** in setup. If the tray is busy, finish the switch and exit from its menu first. A cancelled setup leaves the installed version in place. Reopen it from Start.
+
+For maintainers, publish a stable GitHub Release with a numeric tag such as `v0.6.0` and attach the standalone `DisplayProfileMAXSetup.exe` as an asset. A source commit, a prerelease or a ZIP alone will not trigger installation. The updater rejects installers with a missing or mismatched digest. This checks file integrity against the release metadata. The build is unsigned.
+
+## Moving existing profiles
+
+Before changing installations, export each profile and disable sign-in startup in your previous app. Exit its tray process. In DisplayProfile MAX, use **Edit → Import** and choose **Older exports (all files)** in the file picker. Select one exported profile, review the actions and save. Recreate trusted automation and script actions locally. Re-export as `.dpmax` for Explorer support.
+
+This installation uses a separate settings directory. It leaves previous installations and their data untouched.
+
+## Save and restore
+
+Select a profile and choose **Export** to save one .dpmax file. Click **Import** or double-click a registered file in Explorer. Both show **Do you really want to import this profile?** with a scrollable summary of the requested shortcut, screens, devices, Steam actions and app paths. Cancel leaves your current draft alone. Import opens the reviewed copy in the builder. You still choose whether to save or apply it. Check paths and hardware on the destination PC. Reconnect devices and select your local displays if necessary. Only open profiles from trusted sources. They include device identifiers and executable paths. Imported Force exit rules become Close.
+
+**Reset all** clears saved profiles and recreates a blank Default. It leaves exported files, the startup preference and current Windows settings alone. Setup removal preserves profile data in %LOCALAPPDATA%\DisplayProfileMAXData. This fresh format does not load the earlier prototype's settings.
+
+## Build and test
+
+On Debian with g++-mingw-w64-x86-64-posix, binutils-mingw-w64-x86-64 and g++ installed, run
+
+```sh
+g++ -std=c++17 -Wall tests.cpp -o tests && ./tests
+sh build.sh
+```
+
+The setup executable embeds both programs. No .NET runtime is needed. The portable tests cover duplicate launch checks, profile serialization, invalid files, monitor placement, source assignment, release metadata and version comparisons. Verify installation, restart, hotkey conflicts, actual device switching and timed display rollback on Windows before relying on automation.
+
+When adding a profile feature, extend the help table and the recovery policy in `startup_state.h`. Capture its baseline before sign-in actions, track changes, implement restoration and test the failure case. The build checks that both tables cover all steps.
+
+## Website
+
+The static website lives in `website/`. Its Manrope font is distributed under the [SIL Open Font License](website/OFL.txt).
+
+## License and credit
+
+DisplayProfile MAX by [1jkohl068](https://github.com/1jkohl068/DisplayProfileMAX). All DisplayProfile MAX project files, including the installer, icon, tests and documentation, are available under [GNU GPL version 3 only](LICENSE). Keep the attribution in [NOTICE](NOTICE) and provide corresponding source under the same license when distributing modified builds.

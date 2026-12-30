@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DisplayProfile MAX — Desktop profiles for Windows</title>
+<meta name="description" content="Switch monitors, audio devices and apps together with one keyboard shortcut. DisplayProfile MAX is free and open source for Windows 11.">
+<link rel="icon" href="displayprofilemax.svg"><link rel="preload" as="font" type="font/ttf" crossorigin href="manrope.ttf">
+<link rel="stylesheet" href="style.css"><script defer src="scene.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none">
+<symbol id="git" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M12 .6a11.7 11.7 0 0 0-3.7 22.8c.6.1.8-.2.8-.5v-2.2c-3.3.7-4-1.4-4-1.4-.5-1.4-1.3-1.8-1.3-1.8-1.1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.3.7-1.6-2.6-.3-5.4-1.3-5.4-5.8 0-1.3.5-2.3 1.2-3.2-.1-.3-.5-1.5.2-3.1 0 0 1-.3 3.2 1.2a11.3 11.3 0 0 1 6 0C17.2 5 18.2 5.3 18.2 5.3c.7 1.6.3 2.8.2 3.1.7.9 1.2 1.9 1.2 3.2 0 4.5-2.8 5.5-5.4 5.8.4.4.8 1.1.8 2.2v3.3c0 .3.2.6.8.5A11.7 11.7 0 0 0 12 .6Z"/></symbol>
+<symbol id="pc" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M12 17v4m-5 0h10"/></symbol>
+<symbol id="game" viewBox="0 0 24 24"><path d="M8 6c-3-1-4 1-5 4L1.5 17q0 5 5-1h11q5 6 5 1L21 10c-1-3-2-5-5-4Z"/><path d="M6 11h4m-2-2v4m7-1h.2m2-2h.2"/></symbol>
+<symbol id="movie" viewBox="0 0 24 24"><path d="M3 10h18v9q0 2-2 2H5q-2 0-2-2Zm0 0L2 6l18-4 1 4Zm4-5 3 3m3-4 3 3"/></symbol>
+</svg>
+<main>
+<section class="sky" id="home">
+<header><a class="brand" href="#home"><img width="34" height="34" src="displayprofilemax.svg" alt="">DisplayProfile MAX</a><nav><a href="#features">Features</a><a href="#faq">FAQ</a><a href="https://github.com/1jkohl068/DisplayProfileMAX"><svg><use href="#git"/></svg>GitHub</a></nav></header>
+<div class="intro">
+<h1>One shortcut.<br class="small"> <span>New setup.</span></h1>
+<p>Switch monitors, audio devices, and apps together with a single keyboard shortcut. Free and open source for Windows.</p>
+<a class="download" href="https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v0.7.0-beta/DisplayProfileMAXSetup.exe"><svg viewBox="0 0 20 20" fill="currentColor" stroke="none"><path d="M1 1h8.3v8.3H1zm9.7 0H19v8.3h-8.3zM1 10.7h8.3V19H1zm9.7 0H19V19h-8.3z"/></svg>Download for Windows</a>
+<div class="meta"><a href="https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.7.0-beta">Beta 0.7</a><i>·</i>Windows 11 (64-bit)</div>
+</div>
+<canvas id="scene" aria-label="Pixel art of a desk overlooking a mountain forest, with monitors that change as you choose a profile" role="img"></canvas>
+</section>
+<div class="demo">
+<div class="switcher" role="group" aria-label="Preview an example profile">
+<button aria-pressed="true"><svg><use href="#pc"/></svg>Work</button>
+<button aria-pressed="false"><svg><use href="#game"/></svg>Gaming</button>
+<button aria-pressed="false"><svg><use href="#movie"/></svg>Movie night</button>
+</div>
+<p id="caption" aria-live="polite">Both monitors on, desk speakers selected, work apps open.</p>
+</div>
+<section class="content" id="features">
+<h2>What can you switch?</h2>
+<div class="columns">
+<article><svg><use href="#pc"/></svg><h3>Displays</h3><p>Choose your primary screen, turn others off, and keep your monitor layout. Save brightness, refresh rate, and HDR settings per profile.</p></article>
+<article><svg viewBox="0 0 24 24"><path d="M3 15v-3a9 9 0 0 1 18 0v3"/><rect x="3" y="13" width="5" height="8" rx="2"/><rect x="16" y="13" width="5" height="8" rx="2"/></svg><h3>Audio &amp; Bluetooth</h3><p>Move sound from speakers to headphones, choose a microphone, set each app’s volume, or reconnect a paired device.</p></article>
+<article><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><h3>Apps &amp; windows</h3><p>Open or close programs, put windows back in place, or launch Steam Big Picture. You can even switch profiles when a game starts.</p></article>
+</div>
+</section>
+<section class="content" id="faq"><h2>Common questions</h2>
+<details><summary>How do I get started?</summary><p>Run DisplayProfileMAXSetup.exe, then open DisplayProfile MAX from the system tray. Select <b>Create new profile</b>, give it a name and shortcut, and choose what to change. Use <b>Choose features</b> to hide steps you don’t need.</p></details>
+<details><summary>Why might Windows show a warning?</summary><p>Beta 0.7 is unsigned, so Windows may show an unknown publisher or SmartScreen warning. The download above comes from the <a href="https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.7.0-beta">official GitHub release</a>. You can review the source and build it yourself there, too.</p></details>
+<details><summary>Do I need to leave the window open?</summary><p>No. Close the editor and the tray app will keep listening for your shortcuts. Right-click the tray icon and choose <b>Exit DisplayProfile MAX</b> to stop it completely.</p></details>
+<details><summary>Can I get my old settings back?</summary><p>Press <b>Ctrl + Alt + F11</b> or choose <b>Reset all functions</b> from the tray to restore supported settings recorded when DisplayProfile MAX started. This keeps your profiles. Some changes, such as scripts or lost work, can’t be undone.</p></details>
+<details><summary>Does DisplayProfile MAX collect my data?</summary><p>Profiles and settings stay on your PC. There’s no account, telemetry, or cloud sync. Checking for updates contacts GitHub. Apps and scripts you choose to run have their own network access.</p></details>
+</section>
+</main>
+<footer><a class="brand" href="#home"><img src="displayprofilemax.svg" alt="" width="25" height="25">DisplayProfile MAX</a><a href="https://github.com/1jkohl068/DisplayProfileMAX/blob/main/LICENSE">GPLv3</a><a href="https://github.com/1jkohl068/DisplayProfileMAX/issues">Report an issue</a></footer>
+</body></html>

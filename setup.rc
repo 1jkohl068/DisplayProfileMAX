@@ -1,0 +1,22 @@
+#include "ui.rc"
+101 RCDATA "DisplayProfileMAX.exe"
+102 RCDATA "DisplayProfileMAX.UI.exe"
+20 DIALOGEX 0,0,356,236
+STYLE DS_CENTER | DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_POPUP
+CAPTION "DisplayProfile MAX Beta 0.7 Setup"
+FONT 10,"Segoe UI"
+BEGIN
+ICON 1,50,14,12,24,24
+LTEXT "DisplayProfile MAX Beta 0.7",51,49,14,282,16
+LTEXT "Install the tray app, profile editor and Start menu shortcut.",52,49,31,292,22
+LTEXT "Installation folder",56,15,61,320,13
+EDITTEXT 57,15,77,248,19,ES_AUTOHSCROLL
+PUSHBUTTON "Browse...",58,269,76,72,21
+AUTOCHECKBOX "Start DisplayProfile MAX when I sign in",53,15,110,320,15
+LTEXT "When enabled, your default profile runs at sign-in.",54,27,127,313,15
+AUTOCHECKBOX "Open .dpmax files with DisplayProfile MAX",59,15,150,320,15
+LTEXT "Review each profile before importing it.",60,27,167,313,16
+PUSHBUTTON "Remove",55,14,199,70,23
+PUSHBUTTON "Cancel",2,195,199,66,23
+DEFPUSHBUTTON "Install",1,268,199,74,23
+END

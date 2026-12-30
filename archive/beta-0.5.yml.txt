@@ -1,0 +1,35 @@
+# Historical workflow template. Do not publish the current build as an earlier version.
+name: Publish DisplayProfile MAX Beta 0.5
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/beta-0.5.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  beta:
+    if: github.repository == '1jkohl068/DisplayProfileMAX' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test and build the Windows installer
+        run: |
+          set -eu
+          docker run --rm -v "$PWD:/src" -w /src debian:trixie-slim sh -ec '
+            apt-get update
+            apt-get install -y --no-install-recommends g++ g++-mingw-w64-x86-64-posix binutils-mingw-w64-x86-64
+            g++ -std=c++17 -Wall tests.cpp -o /tmp/tests
+            /tmp/tests
+            sh build.sh
+          '
+          zip -9 DisplayProfileMAX-Beta-0.5-win64.zip DisplayProfileMAXSetup.exe README.md
+      - name: Publish the prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v0.5.0-beta DisplayProfileMAXSetup.exe DisplayProfileMAX-Beta-0.5-win64.zip \
+            --target "$GITHUB_SHA" --prerelease --title "DisplayProfile MAX Beta 0.5" \
+            --notes "Windows 11 x64 beta. Choose an installation folder and optionally open .dpmax files from Explorer. Both import paths preview all actions before you decide. Exit older tray builds before installation. Setup copies profiles and display settings from versions 0.2 and 0.3. This build is unsigned."

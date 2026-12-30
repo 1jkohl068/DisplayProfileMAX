@@ -1,0 +1,287 @@
+#include "import_preview.h"
+#include "profiles.h"
+#include "app_rules.h"
+#include "placement.h"
+#include "release.h"
+#include <cassert>
+#include <iostream>
+namespace bindingTests {
+Profiles profiles{Profile{}};
+int host=1;
+constexpr bool FALSE=false;
+constexpr int MOD_NOREPEAT=0x4000;
+S last,settings,dir;
+set<int> held;
+int blocked=0;
+bool writable=true;
+bool RegisterHotKey(int,int id,int mods,int vk){
+  assert(chord(mods&15,vk)==id);
+  return id!=blocked&&held.insert(id).second;
+}
+void UnregisterHotKey(int,int id){held.erase(id);}
+bool readData(S,void*,size_t){return false;}
+bool writeData(S,const void*,size_t){return writable;}
+bool save(S,const Profiles&){return writable;}
+void notify(S){}
+#include "hotkeys.h"
+void check(){
+  assert(shortcut(defaultKeys[0])==L"Ctrl + Alt + F11");
+  assert(chord(3,'Z')=='Z'&&validChord('Z')&&validChord(chord(6,'Z')));
+  assert(!validChord(chord(0,'Z'))&&!validChord(chord(1,0x73)));
+  assert(!validChord(chord(3,0x7b))&&!validChord(chord(3,46)));
+  assert(!validChord(-1)&&!validChord(0x123456));
+  profiles[0].key='1';
+  hotkeys();
+  auto original=held;
+  assert(held.size()==2&&held.count(defaultKeys[0])&&held.count('1'));
+  assert(!held.count(defaultKeys[1]));
+  auto next=systemKeys;
+  next[0]='1';
+  assert(replaceBindings(profiles,next,true)==-'1'&&held==original);
+  next[0]=blocked=chord(6,'R');
+  assert(replaceBindings(profiles,next,true)==-blocked&&held==original);
+  blocked=0;writable=false;
+  assert(replaceBindings(profiles,next,true)==0&&held==original);
+  writable=true;
+  assert(replaceBindings(profiles,next,true)==1&&held.count(next[0]));
+  assert(!held.count(defaultKeys[0]));
+  auto updated=profiles;
+  updated[0].key=next[0];
+  assert(replaceBindings(updated,next,false)==-next[0]);
+  updated[0].key=chord(6,'G');
+  updated[0].steam=1;
+  assert(replaceBindings(updated,next,false)==1);
+  assert(held.count(next[1])&&held.count(updated[0].key)&&!held.count('1'));
+  assert(parse(serialize(updated))[0].key==updated[0].key);
+  assert(previewImport(updated[0]).find(L"Ctrl + Shift + G")!=S::npos);
+}
+}
+int main() {
+  bindingTests::check();
+  for(bool extended:{false,true}){
+    Profile test;test.name=L"Media";
+    if(extended)test.options.push_back({Cycle,L"",L"",L"",{}});
+    auto saved=serialize({test});
+    assert(saved.find(L"DisplayProfileMAX")==0);
+    auto legacy=S(L"OldProfile")+saved.substr(S(L"DisplayProfileMAX").size());
+    assert(parse(legacy).empty());
+    assert(serialize(parse(legacy,true))==saved);
+    assert(parse(legacy+L"invalid",true).empty());
+    assert(parse(L"OldProfile9 1",true).empty());
+  }
+  for(int prev=0;prev<=4;prev++)for(int next=0;next<=4;next++){
+    assert(steamAction(prev,next,false)==next);
+    assert(steamAction(prev,next,true)==(prev==1&&next==0?2:next));
+  }
+  for(int action=3;action<=4;action++){
+    Profile p;p.steam=action;
+    auto copy=parse(serialize({p})).at(0);
+    assert(copy.steam==action && sameDraft(copy,p));
+    assert(previewImport(copy).find(action==3?L"Open Steam":L"Close Steam")!=S::npos);
+    copy.steam=5;assert(!valid({copy}));
+    copy.steam=0;assert(!sameDraft(copy,p));
+  }
+  Profile blank;
+  assert(sameDraft(blank,blank));
+  auto edit=blank;edit.name=L"Changed";
+  assert(!sameDraft(blank,edit));
+  edit=blank;edit.key='X';assert(!sameDraft(blank,edit));
+  edit=blank;edit.rules={{L"C:\\Apps\\app.exe",1}};assert(!sameDraft(blank,edit));
+  for(int step:defaultOrder()){
+    auto data=featureInfo(abs(step));assert(*data.name&&*data.help);
+  }
+
+  auto order=defaultOrder();
+  assert(validOrder(order) && stepsFor(order,{}).size()==7);
+  for(auto &k:order)k=-abs(k);
+  assert((stepsFor(order,{})==vector<int>{Basics,Review}));
+  swap(order.front(),order.back());
+  order.front()=Quiet;
+  order.back()=Displays;
+  Profile opt;
+  opt.options={{Schedule,L"",L"",L"",{660}},{Script,L"C:\\test.ps1",L"",L"",{}},{Cycle,L"",L"",L"",{}}};
+  assert((stepsFor(order,opt)==vector<int>{Basics,Quiet,Script,Schedule,Cycle,Displays,Review}));
+  order.front()=Displays;
+  assert(!validOrder(order));
+  assert(!triggerConflict({opt,opt}).empty());
+  auto copy=parse(serialize({opt})).at(0);
+  assert(copy.cycles()&&copy.options.size()==3);
+  Bindings bindings;
+  assert(buildBindings(Profiles{copy},defaultKeys,bindings)==0 && bindings.at(cycleKey)==68);
+  copy.key=cycleKey;
+  assert(buildBindings(Profiles{copy},defaultKeys,bindings)==cycleKey);
+  previewImport(copy);
+  assert(copy.options.empty());
+  Profile incoming;
+  incoming.name=L"Living room";
+  assert(previewImport(incoming).find(L"no system changes")!=S::npos);
+  incoming.key='G';
+  incoming.bt=L"123";
+  incoming.btName=L"Gamepad";
+  incoming.audio=L"endpoint";
+  incoming.audioName=L"Speakers";
+  incoming.steam=1;
+  incoming.screens={{L"a",L"TV",0,0,0,1920,1080,1,60,1},
+                    {L"b",L"Desk",1,1920,0,1920,1080,1,60,1}};
+  incoming.rules={{L"C:\\Program Files\\Test\\Game.exe",1},
+                  {L"C:\\Tools\\Capture.exe",3},{L"C:\\Apps\\Chat.exe",2}};
+  auto edited=incoming;
+  swap(edited.screens[0],edited.screens[1]);edited.screens[0].x+=10;
+  assert(sameDraft(incoming,edited));
+  edited.screens[0].x=0;edited.screens[1].x=-1920;
+  assert(!sameDraft(incoming,edited));
+  auto testImport=parse(serialize({incoming})).at(0);
+  auto prompt=previewImport(testImport);
+  for (auto expected:{L"Living room",L"Ctrl + Alt + G",L"Gamepad",L"Speakers",
+                      L"Open Steam Big Picture",L"Primary display    TV",
+                      L"Enable display    Desk",L"All other displays will turn off",
+                      L"Open    C:\\Program Files\\Test\\Game.exe",
+                      L"converted from Force exit",L"Close    C:\\Apps\\Chat.exe"})
+    assert(prompt.find(expected)!=S::npos);
+  assert(testImport.rules[1].action==2 && incoming.rules[1].action==3);
+  testImport.steam=2;
+  assert(previewImport(testImport).find(L"Exit Steam Big Picture")!=S::npos);
+  using appswitch::Decision;
+  appswitch::LaunchGuard guard;
+  appswitch::Snapshot snap;
+  S file = L"C:\\Apps\\Player.exe";
+  auto alias = [](const S &, const S &path) {
+    return path == L"C:\\Links\\Alternate.exe";
+  };
+  auto state = [&](uint64_t now) {
+    return guard.check(snap, file, now, alias);
+  };
+  assert(state(0) == Decision::Unknown);
+  snap.complete = true;
+  assert(state(0) == Decision::Open);
+  snap.unreadable.insert(L"PLAYER.EXE");
+  assert(state(0) == Decision::Unknown);
+  snap.unreadable.clear();
+  snap.paths = {{55, L"D:\\Other\\Player.exe"}};
+  assert(state(0) == Decision::Open);
+  snap.paths.emplace_back(57, L"c:\\APPS\\player.EXE");
+  snap.paths.emplace_back(60, file);
+  assert(state(0) == Decision::Running);
+  snap.paths.pop_back();
+  assert(state(0) == Decision::Running);
+  snap.paths = {{58, L"C:\\Links\\Alternate.exe"}};
+  assert(state(0) == Decision::Running);
+  snap.paths.clear();
+  guard.recent[L"c:\\Apps\\player.exe"] = 1000;
+  assert(state(1100) == Decision::Pending);
+  assert(state(5999) == Decision::Pending);
+  assert(state(6000) == Decision::Open);
+  snap.paths = {{99, file}};
+  assert(state(9000) == Decision::Running);
+  Profiles v(1);
+  assert(valid(v) && v.front().empty() && !v.front().key);
+  Profile p;
+  p.name = L"Games \"A\" 🎮";
+  p.key = '1';
+  p.audio = L"test";
+  p.bt = L"123";
+  p.rules = {{L"C:\\Apps\\Example.exe", 1}};
+  p.screens = {{L"id", L"Monitor", 0, 0, 0, 1920, 1080, 1, 60, 1}};
+  v.push_back(p);
+  auto serialized = serialize(v);
+  assert(serialize(parse(serialized)) == serialized);
+  assert(parse(serialize({p})).size() == 1);
+  assert(parse(serialized + L"junk").empty() &&
+         parse(serialized.substr(0, serialized.size() / 2)).empty());
+  assert(parse(L"DisplayProfileMAX2 999999").empty());
+  v[0].key = '1';
+  assert(!valid(v));
+  v[0].key = 0;
+  v[0].name = p.name;
+  assert(!valid(v));
+  p.rules[0].file = L"bad.cmd";
+  assert(!valid({p}));
+  p.rules.clear();
+  p.screens[0].den = 0;
+  assert(!valid({p}));
+  assert(!valid(Profiles{}));
+  vector<Screen> group{{L"A", L"left", 1, -1920, 0, 1920, 1080, 1, 60, 1},
+                       {L"B", L"middle", 2, 0, 0, 2560, 1440, 1, 60, 1},
+                       {L"C", L"right", 3, 2560, 0, 1080, 1920, 2, 60, 1}};
+  assert(arrange(group, L"B"));
+  struct Rate { unsigned Numerator, Denominator; };
+  struct Mode {
+    unsigned dpi, source;
+    struct { int width, height; struct { int x,y; } position; } desktop;
+    struct { struct { Rate vSyncFreq; } targetVideoSignalInfo; } signal;
+    int rotation;
+    Rate rate;
+  };
+  map<S,Mode> local;
+  for (auto &d:group)
+    local[d.id]={144, (unsigned)d.source, {d.width,d.height,{d.x,d.y}},
+                 {{{60000,1001}}},d.rotation,{60000,1001}};
+  auto cached=local, live=local;
+  live.erase(L"B");
+  for(auto &entry:live) entry.second.desktop.position.x-=2560;
+  assert(mergePositions(cached,live));
+  assert(cached[L"A"].desktop.position.x==-1920&&cached[L"B"].desktop.position.x==0);
+  auto overlap=local;
+  overlap[L"A"].desktop.position.x=-1;
+  auto collision=group;
+  assert(!useLocalModes(collision,overlap));
+  auto plan=group;
+  plan[1].x=1234;
+  plan[0].width=800;
+  plan[2].rotation=1;
+  assert(useLocalModes(plan,local));
+  assert(plan.front().id==L"B" && plan.front().x==0 && plan.front().y==0);
+  assert(plan[1].width==1920 && plan[2].rotation==2 && plan[2].den==1001);
+  assert(arrange(plan,L"C"));
+  Profile saved;
+  saved.screens=plan;
+  auto roundtrip=parse(serialize({saved})).at(0).screens;
+  assert(useLocalModes(roundtrip,local) && roundtrip.front().id==L"C");
+  assert(roundtrip.front().x==0 && roundtrip.front().y==0);
+  auto actual=local;
+  actual.erase(L"A");
+  assert(preserved(local,actual));
+  assert(!useLocalModes(plan,actual));
+  auto original=actual[L"B"];
+  auto &m=actual[L"B"];
+  m.dpi=120; assert(!preserved(local,actual)); m=original;
+  m.rotation=2; assert(!preserved(local,actual)); m=original;
+  m.desktop.height=1080; assert(!preserved(local,actual)); m=original;
+  m.rate={60,1}; assert(!preserved(local,actual)); m=original;
+  m.signal.targetVideoSignalInfo.vSyncFreq={30,1};
+  assert(!preserved(local,actual)); m=original;
+  m.rate={120000,2002}; assert(preserved(local,actual));
+  assert(group[0].id == L"B" && group[1].x == -1920 && group[2].x == 2560);
+  group.erase(group.begin());
+  assert(arrange(group, L"C"));
+  assert(group[0].id == L"C" && group[0].x == 0 && group[1].x == -4480);
+  group[1].x = 0;
+  group[1].y = 0;
+  assert(arrange(group, L"C") && group[1].x == 0);
+  assert(!arrange(group, L"missing"));
+  group.resize(1);
+  assert(arrange(group, L"C"));
+  group.clear();
+  assert(!arrange(group, L"C"));
+  vector<vector<Source>> options = {{{0, 1}, {0, 2}}, {{0, 1}}, {{1, 1}}};
+  assert((assignSources(options) == vector<int>{1, 0, 0}));
+  options[0].pop_back();
+  assert(assignSources(options).empty());
+  releases::Version a{}, b{};
+  assert(releases::parseVersion("v0.10.1", a) &&
+         releases::parseVersion("0.3.0", b) && a > b);
+  for (auto bad : {"", "0.2", "v0.3.1-beta", "../1.2.3", "1.2.3/", "v1.2.3.exe",
+                   "1.00000001.2"})
+    assert(!releases::parseVersion(bad, a));
+  releases::Release release;
+  string digest(64, 'a');
+  string sample =
+      R"({"tag_name":"v0.4.0","assets":[{"name":"other.zip"},{"name":"DisplayProfileMAXSetup.exe","uploader":{"name":"test"},"digest":"sha256:)" +
+      digest + R"("}],"body":"test \"quotes\" { }"})";
+  assert(releases::metadata(sample, release) && release.digest == digest &&
+         release.tag == "v0.4.0");
+  assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
+  sample.replace(sample.find(digest), 64, "invalid");
+  assert(releases::metadata(sample, release) && release.digest.empty());
+  std::cout << "Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+}
