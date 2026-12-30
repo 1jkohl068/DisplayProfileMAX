@@ -1,3 +1,4 @@
+#include "actions.h"
 #include "import_preview.h"
 #include "profiles.h"
 #include "app_rules.h"
@@ -56,7 +57,49 @@ void check(){
   assert(previewImport(updated[0]).find(L"Ctrl + Shift + G")!=S::npos);
 }
 }
+void beta9(){
+ Preferences pref;
+ assert(pref.confirm&&pref.tray&&pref.toggle&&!pref.puck&&!pref.wall&&pref.connected.empty()&&pref.disconnected.empty());
+ assert(!defaultKeys[3]&&keyboardTarget(2,2,true,true)==0);
+ assert(keyboardTarget(1,2,true,true)==1&&keyboardTarget(2,2,false,true)==2&&keyboardTarget(2,2,true,false)==2);
+ assert(puckReport(0x79,2)==1&&puckReport(0x79,1)==0&&puckReport(0x79,5)<0);
+ assert(puckReport(0x42,0)==1&&puckReport(0x45,0)==1&&puckReport(0x7b,0)<0);
+ auto order=defaultOrder();
+ for(int k:{Temporary,ThemeMode,NightMode,Wallpaper,DisplayEvent,Chain,Condition})
+   assert(find(order.begin(),order.end(),-k)!=order.end());
+ *find(order.begin(),order.end(),-Wallpaper)=Wallpaper;
+ auto pages=stepsFor(order,{});assert(find(pages.begin(),pages.end(),Wallpaper)==pages.end());
+ auto with=stepsFor(order,{},true);
+ assert(with.size()==pages.size()+1&&with[with.size()-2]==Delay);
+ for(int k:{Streaming,ScreenTime,Delay})assert(find(pages.begin(),pages.end(),k)!=pages.end());
+ Profile tv;tv.name=L"TV";tv.key='Q';
+ tv.options={{Streaming,L"https://www.youtube.com/",L"",L"C:\\Browser.exe",{1}},
+   {Temporary,L"",L"",L"",{15}},{ScreenTime,L"",L"",L"",{0}},
+   {ThemeMode,L"",L"",L"",{0}},{NightMode,L"",L"",L"",{1}},
+   {Wallpaper,L"Movies",L"",L"",{1,1}},{DisplayEvent,L"ID",L"TV",L"",{1}},
+   {Chain,L"Default",L"Default",L"",{}}};
+ auto actions=actionList(tv);
+ assert(actions.size()==7&&actions.back().kind==Chain);
+ tv.options.push_back({Delay,actions.front().id,L"",L"",{10}});
+ tv.options.push_back({Condition,actions.front().id,L"",L"",{4}});
+ assert(valid({tv})&&!validChains({tv})&&validChains({{},tv}));
+ auto copy=duplicateProfile({tv},0);
+ assert(!copy.key&&!uses(copy,DisplayEvent)&&uses(copy,Streaming)&&copy.name==L"TV copy");
+ assert(!triggerConflict({tv,tv}).empty());
+ previewImport(copy);assert(optionOf(copy,Streaming)->data.empty()&&!uses(copy,Chain)&&!uses(copy,Wallpaper));
+ removeOption(copy,Streaming);pruneRules(copy);assert(!uses(copy,Delay)&&!uses(copy,Condition));
+ assert(!webAddress(L"file:///test")&&!webAddress(L"https://")&&!webAddress(L"https://a b"));
+ assert(!sensible({Delay,L"id",L"",L"",{3601}})&&!sensible({Temporary,L"",L"",L"",{0}}));
+ Backup b,tmp;b.profiles={{},tv};b.startup=true;b.order=order;b.prefs.puck=true;b.prefs.connected=L"TV";
+ b.keys[3]=chord(6,'U');
+ auto s=backupText(b);assert(parseBackup(s,tmp)&&backupText(tmp)==s);
+ assert(!parseBackup(s+L"oops",tmp)&&!parseBackup(s.substr(0,s.size()/2),tmp));
+ auto v=b.profiles;v[0].name=L"Desk";renameChains(v,L"Default",L"Desk");assert(validChains(v));
+ v[0].options.push_back({Chain,L"TV",L"",L"",{}});assert(!validChains(v));
+ b.keys[3]='Q';assert(!parseBackup(backupText(b),tmp));
+}
 int main() {
+  beta9();
   bindingTests::check();
   for(bool extended:{false,true}){
     Profile test;test.name=L"Media";
@@ -92,12 +135,12 @@ int main() {
   }
 
   auto order=defaultOrder();
-  assert(validOrder(order) && stepsFor(order,{}).size()==7);
+  assert(validOrder(order) && stepsFor(order,{}).size()==10);
   for(auto &k:order)k=-abs(k);
   assert((stepsFor(order,{})==vector<int>{Basics,Review}));
-  swap(order.front(),order.back());
+  swap(order.front(),order[19]);
   order.front()=Quiet;
-  order.back()=Displays;
+  order[19]=Displays;
   Profile opt;
   opt.options={{Schedule,L"",L"",L"",{660}},{Script,L"C:\\test.ps1",L"",L"",{}},{Cycle,L"",L"",L"",{}}};
   assert((stepsFor(order,opt)==vector<int>{Basics,Quiet,Script,Schedule,Cycle,Displays,Review}));
@@ -107,7 +150,7 @@ int main() {
   auto copy=parse(serialize({opt})).at(0);
   assert(copy.cycles()&&copy.options.size()==3);
   Bindings bindings;
-  assert(buildBindings(Profiles{copy},defaultKeys,bindings)==0 && bindings.at(cycleKey)==68);
+  assert(buildBindings(Profiles{copy},defaultKeys,bindings)==0 && bindings.at(cycleKey)==cycleAction);
   copy.key=cycleKey;
   assert(buildBindings(Profiles{copy},defaultKeys,bindings)==cycleKey);
   previewImport(copy);
@@ -283,5 +326,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "Beta 0.9.0 automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

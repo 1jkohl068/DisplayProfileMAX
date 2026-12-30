@@ -102,13 +102,13 @@ bool panelAction(const Option&o,int *read=nullptr,bool raw=false){
   }
   return false;
 }
-int originalQuiet=-1;
-bool setQuiet(bool enable){
-  if(!launch(L"ms-settings:notifications"))return false;
+int originalQuiet=-1,originalNight=-1;
+bool setQuiet(bool enable,bool night=false){
+  if(!launch(night?L"ms-settings:display":L"ms-settings:notifications"))return false;
   ComPtr<IUIAutomation> automation;
   if(FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,
      IID_IUIAutomation,(void**)automation.GetAddressOf())))return false;
-  VARIANT name{};name.vt=VT_BSTR;name.bstrVal=SysAllocString(L"Do not disturb");
+  VARIANT name{};name.vt=VT_BSTR;name.bstrVal=SysAllocString(night?L"Night light":L"Do not disturb");
   ComPtr<IUIAutomationCondition> match;
   HRESULT hr=automation->CreatePropertyCondition(UIA_NamePropertyId,name,&match);
   VariantClear(&name);if(FAILED(hr))return false;
@@ -131,7 +131,7 @@ bool setQuiet(bool enable){
       ToggleState state;
       if(FAILED(toggle->get_CurrentToggleState(&state)))continue;
       if(state==ToggleState_Indeterminate)continue;
-      if(originalQuiet<0)originalQuiet=state==ToggleState_On;
+      auto&saved=night?originalNight:originalQuiet;if(saved<0)saved=state==ToggleState_On;
       if((state==ToggleState_On)==enable)return true;
       return SUCCEEDED(toggle->Toggle());
     }
@@ -156,6 +156,7 @@ bool runExternal(const Option&o){
   }
   return (INT_PTR)ShellExecuteW(nullptr,L"open",program.c_str(),args.empty()?nullptr:args.c_str(),wd.c_str(),SW_SHOWNORMAL)>32;
 }
+#include "desktop_actions.h"
 #include "startup_state.h"
 void extras(const Profile&p){
   vector<Option> pending;

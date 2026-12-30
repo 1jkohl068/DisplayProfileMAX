@@ -3,11 +3,11 @@
 102 RCDATA "DisplayProfileMAX.UI.exe"
 20 DIALOGEX 0,0,356,236
 STYLE DS_CENTER | DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_POPUP
-CAPTION "DisplayProfile MAX Beta 0.7 Setup"
+CAPTION "DisplayProfile MAX Beta 0.9.0 Setup"
 FONT 10,"Segoe UI"
 BEGIN
 ICON 1,50,14,12,24,24
-LTEXT "DisplayProfile MAX Beta 0.7",51,49,14,282,16
+LTEXT "DisplayProfile MAX Beta 0.9.0",51,49,14,282,16
 LTEXT "Install the tray app, profile editor and Start menu shortcut.",52,49,31,292,22
 LTEXT "Installation folder",56,15,61,320,13
 EDITTEXT 57,15,77,248,19,ES_AUTOHSCROLL

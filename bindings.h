@@ -2,8 +2,8 @@
 #include <array>
 #include <map>
 #include <string>
-using SystemKeys = std::array<int,3>;
-constexpr int resetAction=65, returnAction=66, extendAction=67;
+using SystemKeys = std::array<int,4>;
+constexpr int resetAction=65, returnAction=66, extendAction=67, undoAction=68, cycleAction=69;
 constexpr bool legacyKey(int vk) {
   return (vk>='0'&&vk<='9')||(vk>='A'&&vk<='Z');
 }
@@ -61,7 +61,7 @@ inline std::wstring shortcut(int code) {
   return s+keyName(code&255);
 }
 inline const wchar_t *systemName(int slot) {
-  static const wchar_t *names[]={L"Reset all functions",L"Return from Big Picture",L"Extend all displays"};
+  static const wchar_t *names[]={L"Reset all functions",L"Return from Big Picture",L"Extend all displays",L"Undo last switch"};
   return names[slot];
 }
 constexpr int cycleKey=chord(6,0x78);
@@ -74,11 +74,11 @@ bool hasBigPicture(const Profiles &v) {
 template<class Profiles>
 int buildBindings(const Profiles &v,const SystemKeys &keys, Bindings &out) {
   out.clear();
-  for(int i=0;i<3;++i) if(keys[i]&&!out.emplace(keys[i],resetAction+i).second) return keys[i];
+  for(int i=0;i<4;++i) if(keys[i]&&!out.emplace(keys[i],resetAction+i).second) return keys[i];
   int i=0;
   for(auto&p:v) {
     ++i;
-    if(p.cycles()&&!out.emplace(cycleKey,68).second&&out[cycleKey]!=68)return cycleKey;
+    if(p.cycles()&&!out.emplace(cycleKey,cycleAction).second&&out[cycleKey]!=cycleAction)return cycleKey;
     if(p.key&&!out.emplace(p.key,i).second)return p.key;
   }
   return 0;

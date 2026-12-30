@@ -54,7 +54,7 @@ bool readData(S path, void *ptr, DWORD n) {
 }
 bool save(S path, const Profiles &v) {
   auto s = serialize(v);
-  return writeData(path, s.data(), s.size() * 2);
+  return s.size()<=9000000&&writeData(path, s.data(), s.size() * 2);
 }
 Profiles load(S path,bool manual=false) {
   WIN32_FILE_ATTRIBUTE_DATA a{};
@@ -272,7 +272,32 @@ constexpr UINT factoryMsg=WM_APP+60, getKeyMsg=WM_APP+61, changeKeyMsg=WM_APP+62
                boundMsg=WM_APP+63, resultMsg=WM_APP+64, restoredMsg=WM_APP+65;
 
 S optionsPath(){return dir+L"\\options.dat";}
-bool autoCloseSteam(){
- DWORD value=0;
- return readData(optionsPath(),&value,sizeof(value))&&value==1;
+#include "actions.h"
+constexpr UINT optionsChanged=WM_APP+80,backupMsg=WM_APP+81;
+S featureFile(){return dir+L"\\builder.dat";}
+Order readOrder(){
+ auto order=defaultOrder();
+ if(!readData(featureFile(),&order,sizeof(order))){
+   order=defaultOrder();readData(featureFile(),order.data(),20*sizeof(int));
+ }
+ return validOrder(order)?order:defaultOrder();
+}
+S readText(S path){
+ WIN32_FILE_ATTRIBUTE_DATA a{};
+ if(!GetFileAttributesExW(path.c_str(),GetFileExInfoStandard,&a)||a.nFileSizeHigh||a.nFileSizeLow%2||a.nFileSizeLow>20000000)return {};
+ S s(a.nFileSizeLow/2,0);
+ return readData(path,s.data(),a.nFileSizeLow)?s:S();
+}
+bool putText(S path,const S&s){return s.size()<=10000000&&writeData(path,s.data(),DWORD(s.size()*2));}
+Preferences preferences(){
+ Preferences v;
+ DWORD old=0;
+ if(readData(optionsPath(),&old,sizeof(old))){v.steam=old==1;return v;}
+ wistringstream in(readText(optionsPath()));S tag;
+ if((in>>tag)&&tag==L"Options9"&&getPrefs(in,v))return v;
+ return {};
+}
+bool savePrefs(const Preferences&v){
+ wostringstream out;out<<L"Options9 ";putPrefs(out,v);
+ return putText(optionsPath(),out.str());
 }

@@ -2,8 +2,8 @@
 #include <commctrl.h>
 1 ICON "displayprofilemax.ico"
 1 VERSIONINFO
- FILEVERSION 0,7,0,0
- PRODUCTVERSION 0,7,0,0
+ FILEVERSION 0,9,0,0
+ PRODUCTVERSION 0,9,0,0
  FILEOS 0x40004
  FILETYPE 1
 BEGIN
@@ -13,8 +13,8 @@ BEGIN
  BEGIN
  VALUE "FileDescription","DisplayProfile MAX"
  VALUE "ProductName","DisplayProfile MAX"
- VALUE "ProductVersion","Beta 0.7"
- VALUE "FileVersion","0.7.0"
+ VALUE "ProductVersion","Beta 0.9.0"
+ VALUE "FileVersion","0.9.0"
  END
  END
  BLOCK "VarFileInfo"
@@ -22,15 +22,16 @@ BEGIN
  VALUE "Translation",0x409,1200
  END
 END
-13 DIALOGEX 0,0,228,80
+13 DIALOGEX 0,0,228,103
 STYLE DS_CENTER | DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_POPUP
 EXSTYLE WS_EX_TOPMOST
 CAPTION "DisplayProfile MAX   /   Confirm layout"
 FONT 10,"Segoe UI"
 BEGIN
 CTEXT "",100,8,10,212,35
-DEFPUSHBUTTON "Keep layout",1,32,50,80,20
-PUSHBUTTON "Revert",2,116,50,80,20
+AUTOCHECKBOX "Don't show this again",101,40,45,160,17
+DEFPUSHBUTTON "Keep layout",1,32,72,80,20
+PUSHBUTTON "Revert",2,116,72,80,20
 END
 1 24 "app.manifest"
 
@@ -87,24 +88,35 @@ STYLE DS_CENTER | DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_POPUP
 CAPTION "Choose features"
 FONT 10,"Segoe UI"
 BEGIN
-LTEXT "Check the steps you want. Drag rows to reorder them.",200,12,10,342,18
-CONTROL "",201,"SysListView32",WS_TABSTOP | WS_BORDER | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS,12,32,268,217
-PUSHBUTTON "Up",202,287,32,68,21
-PUSHBUTTON "Down",203,287,58,68,21
-PUSHBUTTON "Defaults",204,287,94,68,21
-LTEXT "Existing profiles keep their actions. Name and Review always appear.",205,12,255,343,28
+LTEXT "Drag rows or use Alt + Up / Down to reorder steps.",200,12,10,342,18
+CONTROL "",201,"SysListView32",WS_TABSTOP | WS_BORDER | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS,12,32,344,217
+PUSHBUTTON "Defaults",204,12,289,70,22
+LTEXT "Existing actions are kept. Conditions and delays always come just before Review.",205,12,255,343,28
 PUSHBUTTON "Cancel",IDCANCEL,212,289,66,22
 DEFPUSHBUTTON "Save",IDOK,286,289,69,22
 END
 
-18 DIALOGEX 0,0,326,131
+18 DIALOGEX 0,0,366,379
 STYLE DS_CENTER | DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_POPUP
 CAPTION "DisplayProfile MAX   /   Options"
 FONT 10,"Segoe UI"
 BEGIN
-LTEXT "Steam",100,14,12,300,14
-AUTOCHECKBOX "Automatically close Steam Big Picture",101,14,31,300,18
-LTEXT "When you leave a profile that opens Big Picture for one set to Leave unchanged, exit Big Picture and keep Steam running.",102,27,52,280,42
-PUSHBUTTON "Cancel",IDCANCEL,168,98,68,22
-DEFPUSHBUTTON "Save",IDOK,244,98,68,22
+GROUPBOX "Profile switching",200,12,8,342,83
+AUTOCHECKBOX "Press the active profile's shortcut to return to Default",102,23,24,320,17
+AUTOCHECKBOX "Show profiles in the tray menu",103,23,44,320,17
+AUTOCHECKBOX "Ask me to confirm display layout changes",104,23,64,320,17
+GROUPBOX "Steam",201,12,98,342,165
+AUTOCHECKBOX "Automatically close Steam Big Picture",101,23,112,320,17
+LTEXT "Applies when switching from Open Big Picture to Leave unchanged.",202,35,131,303,23
+AUTOCHECKBOX "Detect Steam Controller (2026 Puck)",105,23,154,320,17
+LTEXT "When Steam Controller is connected, switch to...",203,23,175,320,13
+COMBOBOX 107,23,189,318,110,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+LTEXT "When Steam Controller is disconnected, switch to...",204,23,216,322,13
+COMBOBOX 108,23,230,318,105,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
+GROUPBOX "Wallpaper Engine",205,12,270,342,65
+AUTOCHECKBOX "Enable Wallpaper Engine in Choose features",106,23,283,318,17
+EDITTEXT 109,23,304,245,19,ES_AUTOHSCROLL | ES_READONLY
+PUSHBUTTON "Browse...",110,275,303,66,21
+PUSHBUTTON "Cancel",IDCANCEL,206,345,70,22
+DEFPUSHBUTTON "Save",IDOK,284,345,70,22
 END

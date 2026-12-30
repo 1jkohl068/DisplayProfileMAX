@@ -6,8 +6,8 @@ bool bind(int key) {
 }
 void hotkeys() {
   Bindings planned;
-  SystemKeys saved;
-  if(readData(keysFile(),&saved,sizeof(saved)) &&
+  SystemKeys saved{};
+  if((readData(keysFile(),&saved,sizeof(saved))||readData(keysFile(),&saved,3*sizeof(int))) &&
      all_of(saved.begin(),saved.end(),validChord) && saved[0] &&
      !buildBindings(profiles,saved,planned)) systemKeys=saved;
   if(buildBindings(profiles,systemKeys,planned)) {
@@ -18,7 +18,7 @@ void hotkeys() {
   S errors;
   for(auto [key,id]:planned) {
     if(bind(key)) registered[key]=id;
-    else errors+=L"\n"+shortcut(key)+L"    "+(id==68?S(L"Profile cycle"):id>=65?S(systemName(id-65)):profiles[id-1].name);
+    else errors+=L"\n"+shortcut(key)+L"    "+(id==cycleAction?S(L"Profile cycle"):id>=65?S(systemName(id-65)):profiles[id-1].name);
   }
   if(!errors.empty()){
     last=L"Shortcut unavailable. Choose another in Shortcut Manager."+errors;
@@ -27,7 +27,7 @@ void hotkeys() {
 }
 // Acquire new combinations before releasing any working binding. Registration
 // failures or write failures leave both the current file and hotkeys intact.
-int replaceBindings(const Profiles &next,const SystemKeys &keys,bool system,int retry=0) {
+int replaceBindings(const Profiles &next,const SystemKeys &keys,bool system,int retry=0,function<bool()> persist={}) {
   Bindings planned,old;
   int duplicate=buildBindings(next,keys,planned);
   if(duplicate)return -duplicate;
@@ -47,7 +47,7 @@ int replaceBindings(const Profiles &next,const SystemKeys &keys,bool system,int 
     }
     ++it;
   }
-  if(!(system?writeData(keysFile(),&keys,sizeof(keys)):save(settings,next))) {
+  if(!(persist?persist():system?writeData(keysFile(),&keys,sizeof(keys)):save(settings,next))) {
     rollback();return 0;
   }
   for(auto [key,id]:registered)if(!planned.count(key))UnregisterHotKey(host,key);

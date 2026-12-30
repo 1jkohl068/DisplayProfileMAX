@@ -2,7 +2,7 @@
 // IDs persist in both exported profiles and local builder preferences.
 enum Feature {Basics=1, Displays, Bluetooth, Apps, Review, Sound, Steam,
   Trigger, WindowPos, Hdr, ModeOverride, MicInput, Volume, Controller, Power,
-  Script, Rgb, Schedule, Brightness, Deck, Cycle, Quiet, EndFeature};
+  Script, Rgb, Schedule, Brightness, Deck, Cycle, Quiet, Streaming, ScreenTime, Temporary, ThemeMode, NightMode, Wallpaper, DisplayEvent, Chain, Condition, Delay, EndFeature};
 struct FeatureInfo {const wchar_t *name, *help;};
 inline FeatureInfo featureInfo(int kind){
  static constexpr FeatureInfo data[]={
@@ -28,7 +28,17 @@ inline FeatureInfo featureInfo(int kind){
  {L"Adjust monitor brightness",L"Set brightness on an external display that supports DDC/CI."},
  {L"Create a Stream Deck shortcut",L"Allow a Stream Deck button to launch this profile using a Windows shortcut."},
  {L"Cycle through profiles",L"Include this profile when pressing Ctrl + Shift + F9 to cycle."},
- {L"Turn Do not disturb on or off",L"Silence or resume notifications through Windows 11 Settings in English."}
+ {L"Turn Do not disturb on or off",L"Silence or resume notifications through Windows 11 Settings in English."},
+ {L"Streaming mode",L"Open a website in a browser, optionally in full screen."},
+ {L"Screen timeout",L"Choose how long Windows waits to turn off idle displays."},
+ {L"Temporary profiles",L"Restore the previous settings after a set number of minutes."},
+ {L"Light and dark mode",L"Change the appearance of Windows and supported apps."},
+ {L"Night light",L"Toggle the blue light filter using English Windows Settings."},
+ {L"Wallpaper Engine",L"Load wallpapers, playlists and saved profiles or control playback."},
+ {L"Display detection profile switching",L"Apply this profile when a particular monitor connects or disconnects."},
+ {L"Profile chaining",L"Run other profiles after this one, in the order you add them."},
+ {L"Conditional actions",L"Run an action only if an app, display or power condition matches."},
+ {L"Action delays",L"Wait before individual actions. This step always appears just before review."}
  };
  static_assert(sizeof(data)/sizeof(*data)==EndFeature,"Add a feature title and help text");
  return data[kind>0&&kind<EndFeature?kind:0];
@@ -42,11 +52,26 @@ struct Option {
   S target,label,data;
   int n[6]{};
 };
+inline bool webAddress(const S&url){
+ size_t start=url.rfind(L"https://",0)==0?8:url.rfind(L"http://",0)==0?7:0;
+ return start && url.size()>start && url.find_first_of(L" /?#",start)!=start &&
+        url.find_first_of(L" \"\\") == S::npos && clean(url);
+}
 inline bool sensible(const Option &o){
   auto a=o.n;
   if(o.kind<Trigger||o.kind>=EndFeature||!clean(o.target)||!clean(o.label)||!clean(o.data))return false;
-  if(o.target.empty()&&o.kind!=Schedule&&o.kind!=Cycle&&o.kind!=Quiet&&o.kind!=Deck&&o.kind!=Controller)return false;
+  if(o.kind<Streaming&&o.target.empty()&&o.kind!=Schedule&&o.kind!=Cycle&&o.kind!=Quiet&&o.kind!=Deck&&o.kind!=Controller)return false;
   switch(o.kind){
+    case Streaming:return webAddress(o.target)&&(a[0]==0||a[0]==1);
+    case ScreenTime:return a[0]>=0&&a[0]<=1440;
+    case Temporary:return a[0]>0&&a[0]<=1440;
+    case ThemeMode:case NightMode:return a[0]==0||a[0]==1;
+    case DisplayEvent:return !o.target.empty()&&(a[0]==0||a[0]==1);
+    case Wallpaper:return a[0]>=0&&a[0]<=11&&a[1]>=0&&a[1]<=16&&
+      o.target.find(L'"')==S::npos&&(a[0]>2||!o.target.empty());
+    case Chain:return !o.target.empty()&&o.target.size()<=40;
+    case Delay:return !o.target.empty()&&a[0]>=0&&a[0]<=3600;
+    case Condition:return !o.target.empty()&&a[0]>=0&&a[0]<6&&(a[0]>=4||!o.data.empty());
     case Schedule:return a[0]>=0&&a[0]<1440;
     case Trigger:case Hdr:case Quiet:return a[0]==0||a[0]==1;
     case Volume:case Brightness:return a[0]>=0&&a[0]<=100;
@@ -64,6 +89,14 @@ inline S describe(const Option&o){
   text+=o.label.empty()?o.target:o.label;
   auto a=o.n;
   switch(o.kind){
+    case Streaming:text+=o.n[0]?L" (full screen)":L"";if(!o.data.empty())text+=L"  "+o.data;break;
+    case Temporary:case ScreenTime:text+=a[0]?to_wstring(a[0])+L" min":L"Never";break;
+    case ThemeMode:text+=a[0]?L"Light":L"Dark";break;
+    case NightMode:text+=a[0]?L"On":L"Off";break;
+    case Delay:text+=L"  "+to_wstring(a[0])+L" s";break;
+    case Condition:if(!o.data.empty())text+=L"  "+o.data;break;
+    case Wallpaper:text+=L"  "+o.target+(o.data.empty()?L"":L" / "+o.data);break;
+    case DisplayEvent:text+=a[0]?L" disconnected":L" connected";break;
     case Trigger:text+=a[0]?L" on exit":L" on launch";break;
     case Hdr:case Quiet:text+=a[0]?L" On":L" Off";break;
     case Volume:case Brightness:text+=L"  "+to_wstring(a[0])+L"%";break;
@@ -78,7 +111,7 @@ constexpr int featureCount=EndFeature-3;
 using Order=array<int,featureCount>;
 inline Order defaultOrder(){
  return {Displays,Bluetooth,Sound,Apps,Steam,-Trigger,-WindowPos,-Hdr,-ModeOverride,-MicInput,
- -Volume,-Controller,-Power,-Script,-Rgb,-Schedule,-Brightness,-Deck,-Cycle,-Quiet};
+ -Volume,-Controller,-Power,-Script,-Rgb,-Schedule,-Brightness,-Deck,-Cycle,-Quiet,Streaming,ScreenTime,-Temporary,-ThemeMode,-NightMode,-Wallpaper,-DisplayEvent,-Chain,-Condition,Delay};
 }
 inline bool validOrder(const Order &order){
  set<int> seen;

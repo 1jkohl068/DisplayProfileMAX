@@ -1,0 +1,234 @@
+#pragma once
+#include <memory>
+// Borrow the existing capture and recovery routines for one switch. Keep
+// session baselines independent and merge only the record of touched settings.
+struct Snapshot {
+ Layout layout;
+ States modes;
+ bool started=false,display=false,wasApplied=false,wasRestored=false;
+ int steam=0;
+ S name;
+ decltype(::initialAudio) initialAudio{};
+ decltype(::changedAudio) changedAudio{};
+ decltype(::initialPower) initialPower{};
+ decltype(::havePower) havePower{};
+ decltype(::changedPower) changedPower{};
+ decltype(::initialBluetooth) initialBluetooth{};
+ decltype(::changedBluetooth) changedBluetooth{};
+ decltype(::panelValues) panelValues{};
+ decltype(::changedPanels) changedPanels{};
+ decltype(::initialApps) initialApps{};
+ decltype(::completeApps) completeApps{};
+ decltype(::unknownApps) unknownApps{};
+ decltype(::initialWindows) initialWindows{};
+ decltype(::movedWindows) movedWindows{};
+ decltype(::steamInitiallyRunning) steamInitiallyRunning{};
+ decltype(::bigInitiallyOpen) bigInitiallyOpen{};
+ decltype(::steamChanged) steamChanged{};
+ decltype(::changedQuiet) changedQuiet{};
+ decltype(::ranScript) ranScript{};
+ decltype(::ranRgb) ranRgb{};
+ decltype(::launched) launched{};
+ decltype(::closedApps) closedApps{};
+ decltype(::originalVolume) originalVolume{};
+ decltype(::changedVolume) changedVolume{};
+ decltype(::originalQuiet) originalQuiet=-1;
+ decltype(::originalNight) originalNight=-1;
+ decltype(::savedTheme) savedTheme{};
+ decltype(::savedTimeout) savedTimeout{};
+ decltype(::touchedTimeout) touchedTimeout{};
+ decltype(::changedTheme) changedTheme{};
+ decltype(::changedNight) changedNight{};
+ decltype(::ranWall) ranWall{};
+ decltype(::ranStream) ranStream{};
+ ~Snapshot(){for(auto&[file,h]:launched)if(h)CloseHandle(h);}
+ void exchange(){
+   swap(::initialAudio,initialAudio);
+   swap(::changedAudio,changedAudio);
+   swap(::initialPower,initialPower);
+   swap(::havePower,havePower);
+   swap(::changedPower,changedPower);
+   swap(::initialBluetooth,initialBluetooth);
+   swap(::changedBluetooth,changedBluetooth);
+   swap(::panelValues,panelValues);
+   swap(::changedPanels,changedPanels);
+   swap(::initialApps,initialApps);
+   swap(::completeApps,completeApps);
+   swap(::unknownApps,unknownApps);
+   swap(::initialWindows,initialWindows);
+   swap(::movedWindows,movedWindows);
+   swap(::steamInitiallyRunning,steamInitiallyRunning);
+   swap(::bigInitiallyOpen,bigInitiallyOpen);
+   swap(::steamChanged,steamChanged);
+   swap(::changedQuiet,changedQuiet);
+   swap(::ranScript,ranScript);
+   swap(::ranRgb,ranRgb);
+   swap(::launched,launched);
+   swap(::closedApps,closedApps);
+   swap(::originalVolume,originalVolume);
+   swap(::changedVolume,changedVolume);
+   swap(::originalQuiet,originalQuiet);
+   swap(::originalNight,originalNight);
+   swap(::savedTheme,savedTheme);
+   swap(::savedTimeout,savedTimeout);
+   swap(::touchedTimeout,touchedTimeout);
+   swap(::changedTheme,changedTheme);
+   swap(::changedNight,changedNight);
+   swap(::ranWall,ranWall);
+   swap(::ranStream,ranStream);
+ }
+ void mergeChanges(){
+   ::changedPower|=changedPower;
+   ::steamChanged|=steamChanged;
+   ::changedQuiet|=changedQuiet;
+   ::ranScript|=ranScript;
+   ::ranRgb|=ranRgb;
+   ::changedTheme|=changedTheme;
+   ::changedNight|=changedNight;
+   ::ranWall|=ranWall;
+   ::ranStream|=ranStream;
+   ::initialBluetooth.insert(initialBluetooth.begin(),initialBluetooth.end());
+   ::changedBluetooth.insert(changedBluetooth.begin(),changedBluetooth.end());
+   ::panelValues.insert(panelValues.begin(),panelValues.end());
+   ::changedPanels.insert(changedPanels.begin(),changedPanels.end());
+   ::initialWindows.insert(initialWindows.begin(),initialWindows.end());
+   ::movedWindows.insert(movedWindows.begin(),movedWindows.end());
+   ::closedApps.insert(closedApps.begin(),closedApps.end());
+   ::originalVolume.insert(originalVolume.begin(),originalVolume.end());
+   ::changedVolume.insert(changedVolume.begin(),changedVolume.end());
+   ::savedTimeout.insert(savedTimeout.begin(),savedTimeout.end());
+   ::touchedTimeout.insert(touchedTimeout.begin(),touchedTimeout.end());
+   for(int i=0;i<2;i++)::changedAudio[i]|=changedAudio[i];
+   if(::originalQuiet<0)::originalQuiet=originalQuiet;
+   if(::originalNight<0)::originalNight=originalNight;
+   for(auto&[file,h]:launched)if(h){
+     HANDLE copy=nullptr;
+     if(DuplicateHandle(GetCurrentProcess(),h,GetCurrentProcess(),&copy,0,FALSE,DUPLICATE_SAME_ACCESS)){
+       auto&old=::launched[file];if(old)CloseHandle(old);old=copy;
+     }
+   }
+ }
+};
+unique_ptr<Snapshot> undo;
+bool applied=false;
+ULONGLONG deadline=0;
+void forgetSwitch(){
+ KillTimer(host,96);deadline=0;undo.reset();applied=false;
+}
+bool waitAction(DWORD ms){
+ auto until=GetTickCount64()+ms;
+ while(!resetPending){
+   auto now=GetTickCount64();if(now>=until)return true;
+   MsgWaitForMultipleObjects(0,nullptr,FALSE,DWORD(until-now),QS_ALLINPUT);
+   MSG msg;
+   while(PeekMessageW(&msg,nullptr,0,0,PM_REMOVE)){
+     if(msg.message==WM_QUIT){PostQuitMessage(0);return false;}
+     TranslateMessage(&msg);DispatchMessageW(&msg);
+     if(resetPending)return false;
+   }
+ }
+ return false;
+}
+bool passes(const Option&o){
+ int n=o.n[0];
+ if(n<2){
+   auto scan=processes();
+   for(auto&[pid,path]:scan.paths)if(matchApp(path,o.data))return !n;
+   return n&&scan.complete&&!scan.unreadable.count(leaf(o.data));
+ }
+ if(n<4){
+   auto displays=detect();
+   for(auto&m:displays)if(m.screen.id==o.data)return n==2;
+   return n==3&&!displays.empty();
+ }
+ SYSTEM_POWER_STATUS power{};
+ return GetSystemPowerStatus(&power)&&power.ACLineStatus==(n==4?1:0);
+}
+bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
+ auto&p=profiles[i];
+ bool handledSteam=false;
+ auto steamStep=[&](){
+   int action=steamAction(lastSteam,p.steam,prefs.steam);
+   if(action&&!requestSteam(action))warn(L"Steam unavailable.");
+   lastSteam=p.steam;
+ };
+ for(auto&a:actionList(p)){
+   if(a.kind==Wallpaper&&!prefs.wall)continue;
+   if(auto d=optionOf(p,Delay,a.id);d&&!waitAction(d->n[0]*1000))return false;
+   if(resetPending)return false;
+   if(auto c=optionOf(p,Condition,a.id);c&&!passes(*c))continue;
+   if(a.kind!=Displays)before.started=true;
+   Profile one;
+   switch(a.kind){
+    case Displays:if(!displays(p))return false;before.display=true;break;
+    case Bluetooth:changedBluetooth.insert(p.bt);if(!connectDevice(p.bt))warn(L"Could not reconnect "+p.btName);break;
+    case Sound:changedAudio[0]=true;audio(p.audio);break;
+    case Apps:one.rules.push_back(p.rules[a.index]);apps(one);break;
+    case Steam:steamStep();handledSteam=true;break;
+    case Temporary:minutes=p.options[a.index].n[0];break;
+    case Chain:{
+      if(!p.steam&&!handledSteam){steamStep();handledSteam=true;}
+      int j=named(profiles,p.options[a.index].target);
+      if(j<0||!runProfile(j,prefs,before,minutes))return false;
+      break;
+    }
+    default:{
+      auto&o=p.options[a.index];
+      if(o.kind>=Streaming){
+        if(!desktopAction(o,prefs))warn(L"Could not apply "+describe(o));
+      }else{one.options.push_back(o);extras(one);}
+    }
+   }
+ }
+ if(!p.steam&&!handledSteam)steamStep();
+ return !resetPending;
+}
+void finishSwitch(){
+ busy=false;
+ if(resetPending){factoryReset();return;}
+ last=warning;notify(last);
+ if(auto w=editorWindow())PostMessageW(w,statusMsg,active,!last.empty());
+}
+void undoSwitch(){
+ if(busy)return;
+ if(!undo){notify(L"No switch to undo this session.");return;}
+ busy=true;warning.clear();
+ auto snap=move(undo);forgetSwitch();
+ snap->exchange();
+ if(snap->display){
+   swap(initial,snap->layout);swap(initialModes,snap->modes);
+   if(!restoreStartup())warn(last);
+   swap(initial,snap->layout);swap(initialModes,snap->modes);
+ }
+ restoreFunctions();snap->exchange();
+ lastSteam=snap->steam;
+ active=named(profiles,snap->name);applied=active>=0&&snap->wasApplied;
+ if(active<0)active=0;
+ restored=snap->wasRestored;previous=-1;
+ ignoreAppEdgesUntil=GetTickCount64()+5000;
+ finishSwitch();
+}
+void activate(int i){
+ if(busy||i<0||i>=int(profiles.size())||!validChains(profiles))return;
+ busy=true;warning.clear();
+ auto before=make_unique<Snapshot>();
+ before->layout=current();before->modes=observe(before->layout);
+ before->name=profiles[active].name;before->wasApplied=applied;before->wasRestored=restored;before->steam=lastSteam;
+ Snapshot baseline;baseline.exchange();
+ captureFunctions(false);
+ int minutes=0;
+ bool ok=runProfile(i,preferences(),*before,minutes);
+ before->exchange();baseline.exchange();before->mergeChanges();
+ if(ok||before->display||before->started){
+   forgetSwitch();undo=move(before);
+   if(ok){
+     if(profiles[i].steam==1&&!restored&&profiles[active].steam!=1)previous=active;
+     active=i;applied=true;restored=false;
+     if(minutes){
+       deadline=GetTickCount64()+minutes*60000;
+       if(!SetTimer(host,96,minutes*60000,nullptr))warn(L"Could not schedule automatic undo.");
+     }
+   }
+ }
+ finishSwitch();
+}

@@ -4,12 +4,18 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 
 **Windows 11 x64** · [Downloads](https://github.com/1jkohl068/DisplayProfileMAX/releases) · [Source license](LICENSE)
 
-**[Download DisplayProfile MAX Beta 0.7](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.7.0-beta)** for Windows 11 x64. Exit any previous tray process before installing.
+**[Download DisplayProfile MAX Beta 0.9.0](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.9.0-beta)** for Windows 11 x64. Exit any previous tray process before installing.
+
+[Full Beta 0.9.0 changelog](RELEASE-0.9.0.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
 
 ## Features
 
-- **Profile builder** — choose your steps, drag them into order or use the move buttons. Review every change before saving. Apply immediately is optional.
-- **Displays** — select connected screens, turn others off and choose the primary monitor. DisplayProfile MAX uses local positions and display modes. Changed layouts have a 15-second confirmation timer.
+- **Switching** — right-click the tray icon to switch. Repeat the active profile’s keyboard shortcut to apply Default. Both options start enabled. Assign Undo last switch in Shortcut Manager to recover the previous state once per switch.
+- **Profile management** — duplicate an existing profile or back up and restore all settings under Edit. Only restore your own trusted `.dpbackup` files. They can include executable paths, URLs and automatic script actions.
+- **Steam Controller** — enable detection in Options and select profiles for connection and disconnection through the 2026 Puck. Each selection starts at None.
+
+- **Profile builder** — choose your steps, drag them into order or use Alt + Up / Down. Review every change before saving. Apply immediately is optional.
+- **Displays** — select connected screens, turn others off and choose the primary monitor. DisplayProfile MAX uses local positions and display modes. Changed layouts have a 15-second confirmation timer by default. Re-enable it in Options after choosing Don’t show this again.
 - **Bluetooth and sound** — reconnect a paired device and switch playback and communications output.
 - **Applications** — choose running programs or browse for an executable. Open an app once, request a normal close or force it to exit.
 - **Steam** — open or close Steam, enter or exit Big Picture and return to the previous profile with a shortcut.
@@ -19,7 +25,7 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 
 ### Optional steps
 
-All 15 start unchecked. Click **Choose features...** on the Profiles screen. Hover over a **?** for help. Check the steps you want and arrange them in the order you prefer. Name and review stay at the beginning and end. When you edit a profile, its existing settings stay visible even if you hid those steps for new profiles.
+Streaming mode, screen timeout and action delays are visible by default and do nothing until configured. The other steps in this table start unchecked. Click **Choose features...** on the Profiles screen. Hover over a **?** for help. Check the steps you want and arrange them in the order you prefer. Conditions and delays appear just before Review. When you edit a profile, its existing settings stay visible even if you hid those steps for new profiles.
 
 | Step | What you can do |
 | --- | --- |
@@ -38,6 +44,16 @@ All 15 start unchecked. Click **Choose features...** on the Profiles screen. Hov
 | Stream Deck | Save the profile, choose **Edit → Create Stream Deck shortcut** and assign the resulting shortcut to **System → Open** in Stream Deck. |
 | Profile cycling | Press **Ctrl + Shift + F9** to advance through included profiles in list order. |
 | Do not disturb | Toggle notifications through the English Windows 11 Settings interface. This opens Settings. |
+| Streaming mode | Open a URL in the default or chosen browser, optionally requesting fullscreen with F11. |
+| Screen timeout | Set the active plan’s AC and battery display timeout in minutes. Zero means Never. |
+| Action delays | Wait up to one hour before individual actions. |
+| Temporary profiles | Automatically undo after 1 to 1,440 minutes unless another profile runs. |
+| Light and dark mode | Set Windows and app colors. |
+| Night light | Toggle the filter through English Windows 11 Settings. |
+| Wallpaper Engine | Enable in Options first. Load files, playlists or profiles and control playback, sound and desktop icons. |
+| Display detection profile switching | Run a profile when a specific screen connects or disconnects. |
+| Profile chaining | Run other profiles in order. Cycles are rejected. |
+| Conditional actions | Gate individual actions on an app, display or AC/battery state. |
 
 Saving a trigger starts monitoring it. Hiding a step changes the builder only. To stop a saved automation, edit the profile and remove its rule.
 
@@ -48,15 +64,15 @@ Saving a trigger starts monitoring it. Hiding a step changes the builder only. T
 | UI open | 5 MB | 0% | 0 MB |
 | UI closed, tray app running | 2 MB | 0% | 0 MB |
 
-These are idle figures supplied by the project owner. They have not been independently measured for the Beta 0.7. Hardware, polling for triggers and active switches can change usage.
+These are idle figures supplied by the project owner. They have not been independently measured for Beta 0.9.0. Hardware, polling for triggers and active switches can change usage.
 
 ## Privacy and permissions
 
 - **Local storage.** Profiles, shortcuts, builder preferences, display settings and the startup snapshot live under `%LOCALAPPDATA%\DisplayProfileMAXData`. Exports are readable files that may include your Windows username in paths, device identifiers, app names and script locations. Review them before sharing.
 - **Windows access.** DisplayProfile MAX queries displays, paired devices, audio endpoints, running apps, window information and power plans for the features you use. It can change settings, launch or close programs and move windows. Do not disturb uses Windows UI Automation to find the Settings toggle.
-- **Input.** Windows registers global shortcuts. DisplayProfile MAX does not record what you type, capture screen contents, record audio or video, or read browser history. It checks controller buttons only when a controller rule is saved.
+- **Input.** Windows registers global shortcuts. DisplayProfile MAX does not record what you type, capture screen contents, record audio or video, or read browser history. XInput button checks require a saved controller rule. Optional Steam Controller detection listens for Valve HID connection and state reports without storing button history.
 - **Network.** There is no account, analytics, telemetry or cloud profile sync. **File → Check for updates** contacts GitHub, which receives standard connection information including your IP address. Downloads require your approval. DisplayProfile MAX does not upload profiles or process lists. Apps, scripts and external tools you run have their own access and network behavior.
-- **Trust.** Only import profiles you trust. Review executable paths before applying one. Imports strip scripts, RGB commands, automatic triggers, controller shortcuts, cycling and Stream Deck activation. Force exit becomes a normal close. Locally configured scripts can access anything your account can access.
+- **Trust.** Only import profiles you trust. Review executable paths before applying one. Imports strip scripts, custom browser executables, Wallpaper Engine commands, chains, RGB commands, automatic triggers, controller shortcuts, cycling and Stream Deck activation. Force exit becomes a normal close. Locally configured scripts can access anything your account can access.
 
 ## Before installing
 
@@ -85,13 +101,13 @@ Press **Ctrl + Alt + F11** or right-click the tray icon and choose **Reset all f
 - DisplayProfile MAX restores the startup display arrangement and attempts to undo supported settings changed by profiles. It records the initial audio and microphone defaults for each Windows role, power plan, accessible monitor brightness and HDR, Bluetooth connections and Steam state in `startup-functions.dat` alongside the display snapshot.
 - Running program paths, visible window positions and per-session volume levels stay in memory. A window, session or monitor first available later is sampled before the first change. Do not disturb is read before its first change so launching DisplayProfile MAX does not open Windows Settings.
 - Recovery can request a normal close for apps it launched and reopen programs it closed that were running at startup. It cannot recover documents, arguments or lost work. Reset never force-quits an app. Automatic app triggers ignore changes during reset and for five seconds afterward.
-- Steam state detection and connection recovery depend on the client and hardware. Classic Bluetooth disconnections can require manual action. Scripts have no general undo operation. Restore OpenRGB presets manually. Open **Last switch warnings** in the tray for problems.
+- Steam state detection and connection recovery depend on the client and hardware. Classic Bluetooth disconnections can require manual action. Scripts have no general undo operation. Restore OpenRGB and Wallpaper Engine manually. Close browser tabs yourself. Screen timeouts and Windows color settings are tracked in memory. Night light is sampled on first use. Open **Last switch warnings** in the tray for problems.
 - Windows controls scaling. DisplayProfile MAX checks the restored settings and attempts to return to the preceding layout if verification fails. If monitors were unplugged, reconnect them. **Extend all displays** in the tray and Windows' **Win + P** are fallback options.
 - If startup capture fails, DisplayProfile MAX reports the problem and skips the sign-in profile. Restart the tray after checking your displays.
 
 ## Shortcut Manager
 
-Open **Shortcut Manager**. Every profile is listed below the system actions, including those marked **Unassigned**. Select an action or profile, choose modifiers and a key, and click **Save shortcut**. For recovery, **Default** selects Ctrl + Alt + F11. Extend starts unassigned. Return from Big Picture defaults to Ctrl + Alt + F10 and is active when a profile opens Big Picture.
+Open **Shortcut Manager**. Every profile is listed below the system actions, including those marked **Unassigned**. Select an action or profile, choose modifiers and a key, and click **Save shortcut**. For recovery, **Default** selects Ctrl + Alt + F11. Extend and Undo last switch start unassigned. Return from Big Picture defaults to Ctrl + Alt + F10 and is active when a profile opens Big Picture.
 
 DisplayProfile MAX rejects duplicate combinations, reserved keys and plain typing keys. It asks Windows to register a replacement before releasing your existing shortcut. Shortcuts already taken at startup are marked unavailable. Other apps can still use private or game-specific input handlers that Windows cannot report. Profile keys travel with exports. Recovery and other system shortcuts stay on this PC in `%LOCALAPPDATA%\DisplayProfileMAXData\shortcuts.dat`.
 

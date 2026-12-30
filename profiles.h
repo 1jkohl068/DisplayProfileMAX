@@ -52,7 +52,7 @@ bool valid(const Profiles &v) {
         !clean(p.btName) || !clean(p.bt) || p.rules.size() > 48 ||
         p.screens.size() > 16)
       return false;
-    if(p.options.size()>80)return false;
+    if(p.options.size()>256)return false;
     for(auto&o:p.options)if(!sensible(o))return false;
     set<S> ids;
     for (auto &d : p.screens)
@@ -120,7 +120,7 @@ Profiles parse(const S &data,bool manual=false) {
       return {};
     if(magic==L"DisplayProfileMAX3"){
       int count;
-      if(!(in>>count)||count<0||count>80)return {};
+      if(!(in>>count)||count<0||count>256)return {};
       p.options.resize(count);
       for(auto&o:p.options){
         if(!(in>>o.kind>>quoted(o.target)>>quoted(o.label)>>quoted(o.data)))return {};
@@ -151,9 +151,10 @@ inline bool uses(const Profile&p,int kind){
  default:return any_of(p.options.begin(),p.options.end(),[&](auto&o){return o.kind==kind;});
  }
 }
-inline vector<int> stepsFor(const Order &order,const Profile&p){
+inline vector<int> stepsFor(const Order &order,const Profile&p,bool wallpaper=false){
  vector<int> pages{Basics};
- for(int k:order)if(k>0||uses(p,-k))pages.push_back(abs(k));
+ for(int k:order)if(abs(k)!=Delay&&abs(k)!=Condition&&(abs(k)!=Wallpaper||wallpaper)&&(k>0||uses(p,-k)))pages.push_back(abs(k));
+ for(int kind:{Condition,Delay})if(find(order.begin(),order.end(),kind)!=order.end()||uses(p,kind))pages.push_back(kind);
  pages.push_back(Review);
  return pages;
 }
@@ -161,8 +162,8 @@ inline S triggerConflict(const Profiles &all){
  set<pair<int,int>> keys;set<pair<S,int>> apps;
  for(auto&p:all)for(auto&o:p.options){
  if((o.kind==Schedule||o.kind==Controller)&&!keys.emplace(o.kind,o.n[0]).second)return describe(o);
- if(o.kind==Trigger){S id=o.target;transform(id.begin(),id.end(),id.begin(),::towlower);
- if(!apps.emplace(id,o.n[0]).second)return describe(o);}
+ if(o.kind==Trigger||o.kind==DisplayEvent){S id=o.target;transform(id.begin(),id.end(),id.begin(),::towlower);
+ if(!apps.emplace(id,o.n[0]+o.kind*2).second)return describe(o);}
  }
  return {};
 }

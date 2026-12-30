@@ -52,6 +52,18 @@ void extraStep(){
  case Brightness:hint=L"Set brightness on an external monitor. DDC/CI must be enabled on the monitor.";break;
  case Deck:hint=L"Allow this profile to be launched by a Stream Deck button. After saving, select Edit > Create Stream Deck shortcut.";add=L"Enable shortcut";break;
  case Cycle:hint=L"Include this profile in the cycle. Press Ctrl + Shift + F9 to advance through included profiles in list order.";add=L"Include in cycle";break;
+ case ScreenTime:case Temporary:
+   hint=page==ScreenTime?L"Minutes before idle displays turn off on AC and battery. Enter 0 for Never. Remove the setting to leave Windows unchanged.":L"Restore the previous settings after 1 to 1440 minutes. Applying another profile cancels this timer.";
+   control(108,L"EDIT",page==ScreenTime?L"10":L"30",36,176,105,31,WS_TABSTOP|WS_BORDER|ES_NUMBER);send(108,EM_SETLIMITTEXT,4);
+   label(L"minutes",154,180,180);break;
+ case ThemeMode:hint=L"Choose the Windows and app color mode. Some apps need to reopen.";choices={{L"0",L"Dark"},{L"1",L"Light"}};break;
+ case NightMode:hint=L"Control Night light through English Windows 11 Display settings. This opens Settings.";choices={{L"1",L"On"},{L"0",L"Off"}};break;
+ case DisplayEvent:hint=L"Select a connected screen and the event that should activate this profile. Attach the screen first to create a disconnect rule.";
+   for(auto&m:detect())targets.emplace_back(m.screen.id,m.screen.label);
+   choices={{L"0",L"When connected"},{L"1",L"When disconnected"}};break;
+ case Chain:hint=L"Apply the profiles below in order after this one. Add them in the order you want. Loops and missing profiles are blocked.";
+   for(int i=0;i<int(profiles.size());i++)if(i!=indexEdit)targets.emplace_back(profiles[i].name,profiles[i].name);
+   add=L"Add profile";break;
  case Quiet:hint=L"Opens Windows Notifications settings and toggles Do not disturb. Requires an English Windows 11 Settings interface.";break;
  }
  if(page==Hdr||page==Quiet)choices={{L"1",L"On"},{L"0",L"Off"}};
@@ -60,7 +72,7 @@ void extraStep(){
  if(page==Brightness||page==Volume)
    for(int i=0;i<=100;i++)choices.emplace_back(to_wstring(i),to_wstring(i)+L"%");
  label(hint,36,103,643,60);
- bool needs=page==Brightness||page==Hdr||page==ModeOverride||page==Power||page==MicInput;
+ bool needs=page==DisplayEvent||page==Chain||page==Brightness||page==Hdr||page==ModeOverride||page==Power||page==MicInput;
  if(needs){
    if(targets.empty())label(L"No eligible device or plan found. Refresh to retry.",36,164,452);
    else combo(100,36,161,506,targets,targets.front().first);
@@ -96,6 +108,10 @@ void editExtra(int id){
    int i=send(101,CB_GETCURSEL);if(i<0||i>=(int)choices.size())return;
    o.n[0]=_wtoi(choices[i].first.c_str());if(page==Controller)o.label=choices[i].second;
  }
+ if(page==ScreenTime||page==Temporary){
+   BOOL ok=FALSE;o.n[0]=GetDlgItemInt(host,108,&ok,FALSE);
+   if(!ok||!sensible(o)){info(L"Enter a valid number of minutes (maximum 1440).",host);return;}
+ }
  if(page==Trigger||page==Volume||page==WindowPos){
    o.target=pickApplication(title(page));if(o.target.empty())return;
    if(page==WindowPos){
@@ -124,7 +140,7 @@ void editExtra(int id){
  if(!sensible(o)){info(L"Could not save these settings. Check your selection.",host);return;}
  v.erase(remove_if(v.begin(),v.end(),[&](auto&a){
    if(a.kind!=page)return false;
-   if(page==Trigger)return a.target==o.target&&a.n[0]==o.n[0];
+   if(page==Trigger||page==DisplayEvent)return a.target==o.target&&a.n[0]==o.n[0];
    if(page==Schedule||page==Controller)return a.n[0]==o.n[0];
    return page==Power||page==MicInput||page==Rgb||a.target==o.target;
  }),v.end());

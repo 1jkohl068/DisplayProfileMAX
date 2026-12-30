@@ -1,17 +1,17 @@
 #pragma once
 SystemKeys readSystemKeys() {
   SystemKeys keys{};
-  for (int i=0;i<3;++i) keys[i]=int(SendMessageW(trayWindow(),getKeyMsg,i,0));
+  for (int i=0;i<4;++i) keys[i]=int(SendMessageW(trayWindow(),getKeyMsg,i,0));
   return keys;
 }
 S keyConflict(int key,int skip) {
   if(!key)return {};
   if(key==cycleKey&&any_of(profiles.begin(),profiles.end(),[](auto&p){return p.cycles();})) return L"Profile cycling";
   auto keys=readSystemKeys();
-  for(int i=0;i<3;++i)
+  for(int i=0;i<4;++i)
     if(i!=skip && keys[i]==key)return systemName(i);
   for(int i=0;i<(int)profiles.size();++i)
-    if(i+3!=skip && profiles[i].key==key)return profiles[i].name;
+    if(i+4!=skip && profiles[i].key==key)return profiles[i].name;
   return {};
 }
 S saveError(LRESULT status) {
@@ -33,7 +33,7 @@ struct Manager {
   LRESULT sendTo(int id,UINT msg,WPARAM a=0,LPARAM b=0) {
     return SendDlgItemMessageW(w,id,msg,a,b);
   }
-  int keyFor(int i) {return i<3?keys[i]:profiles[i-3].key;}
+  int keyFor(int i) {return i<4?keys[i]:profiles[i-4].key;}
   void show(int key) {
     int mods=modifiers(key);
     for(int i=0;i<4;++i)
@@ -41,7 +41,7 @@ struct Manager {
     for(int i=0;i<sendTo(106,CB_GETCOUNT);++i)
       if(sendTo(106,CB_GETITEMDATA,i)==(key&255))sendTo(106,CB_SETCURSEL,i);
     EnableWindow(GetDlgItem(w,109),row!=0);
-    EnableWindow(GetDlgItem(w,108),row<3);
+    EnableWindow(GetDlgItem(w,108),row<4);
     SetDlgItemTextW(w,107,row==0?
       L"Restore startup displays and supported settings changed by DisplayProfile MAX. Profiles are kept. Scripts and lost work cannot be undone.":
       L"Choose a key and modifiers, then save. A shortcut marked unavailable is not active. Clear it or choose another combination.");
@@ -49,9 +49,9 @@ struct Manager {
   void refresh() {
     keys=readSystemKeys();
     sendTo(101,LB_RESETCONTENT);
-    for(int i=0;i<(int)profiles.size()+3;++i) {
+    for(int i=0;i<(int)profiles.size()+4;++i) {
       int k=keyFor(i);
-      S text=i<3?S(systemName(i)):L"Profile   "+profiles[i-3].name;
+      S text=i<4?S(systemName(i)):L"Profile   "+profiles[i-4].name;
       text+=L"     /     "+(k?shortcut(k):S(L"Unassigned"));
       if(i==1&&k&&!hasBigPicture(profiles))text+=L"   (inactive)";
       else if(k&&!SendMessageW(trayWindow(),boundMsg,k,0))text+=L"   (unavailable)";
@@ -78,9 +78,9 @@ struct Manager {
       info(shortcut(key)+L" is already used by "+conflict+L".",w);return;
     }
     LRESULT status;
-    if(row<3)status=SendMessageW(trayWindow(),changeKeyMsg,row,key);
+    if(row<4)status=SendMessageW(trayWindow(),changeKeyMsg,row,key);
     else {
-      auto next=profiles;next[row-3].key=key;
+      auto next=profiles;next[row-4].key=key;
       status=storeProfiles(next,key);
       if(status==1)profiles=next;
     }
@@ -112,7 +112,7 @@ struct Manager {
     else if(id==101&&HIWORD(a)==LBN_SELCHANGE){
       int i=p->sendTo(101,LB_GETCURSEL);
       if(i>=0){p->row=i;p->show(p->keyFor(i));}
-    } else if(id==108&&p->row<3)p->show(defaultKeys[p->row]);
+    } else if(id==108&&p->row<4)p->show(defaultKeys[p->row]);
     else if(id==109&&p->row)p->show(0);
     else if(id==IDOK)p->saveRow();
     else return FALSE;

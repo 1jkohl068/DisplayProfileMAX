@@ -64,6 +64,7 @@ bool restoreStartup() {
       L"Could not verify display recovery. Use Win + P or Extend all displays in the tray.";
   return false;
 }
+void forgetSwitch();
 void factoryReset() {
   if(busy){
     resetPending=true;
@@ -71,6 +72,7 @@ void factoryReset() {
     return;
   }
   busy=true;
+  forgetSwitch();
   bool ok=restoreStartup();
   warning.clear();
   restoreFunctions();

@@ -53,7 +53,8 @@ BOOL CALLBACK snapshotWindow(HWND w,LPARAM){
   }
   return TRUE;
 }
-void captureFunctions(){
+void captureFunctions(bool disk=true){
+  captureDesktop();
   auto endpoints=enumerator();
   for(int f=0;f<2;f++)for(int role=0;role<3;role++){
     ComPtr<IMMDevice> d;
@@ -75,6 +76,7 @@ void captureFunctions(){
   EnumWindows(snapshotWindow,0);
   if(ctx)SetThreadDpiAwarenessContext(ctx);
   sessionVolume();
+  if(!disk)return;
   for(auto&p:current().paths)for(int kind:{Hdr,Brightness}){
     Option o;o.kind=kind;o.target=identity(p);int value=0;
     if(!o.target.empty()&&panelAction(o,&value))panelValues[{kind,o.target}]=value;
@@ -93,13 +95,15 @@ void captureFunctions(){
 
 // The build must account for each new wizard step in the recovery policy.
 enum class Restore {None,Layout,Device,Program,Playback,Client,Window,Panel,
-                    Input,Mixer,Plan,ExternalScript,Lighting,Notifications};
+                    Input,Mixer,Plan,ExternalScript,Lighting,Notifications,Desktop};
 constexpr Restore recoveryPolicy[]={
  Restore::None,Restore::None,Restore::Layout,Restore::Device,Restore::Program,
  Restore::None,Restore::Playback,Restore::Client,Restore::None,Restore::Window,
  Restore::Panel,Restore::Layout,Restore::Input,Restore::Mixer,Restore::None,
  Restore::Plan,Restore::ExternalScript,Restore::Lighting,Restore::None,
- Restore::Panel,Restore::None,Restore::None,Restore::Notifications
+ Restore::Panel,Restore::None,Restore::None,Restore::Notifications,
+ Restore::Desktop,Restore::Desktop,Restore::None,Restore::Desktop,Restore::Desktop,
+ Restore::Desktop,Restore::None,Restore::None,Restore::None,Restore::None
 };
 static_assert(sizeof(recoveryPolicy)/sizeof(*recoveryPolicy)==EndFeature,
               "Implement startup capture and reset for the new feature");
@@ -148,6 +152,7 @@ void restoreApps(){
   movedWindows.clear();
 }
 void restoreFunctions(){
+  restoreDesktop();
   set<PanelKey> failedPanels;
   for(auto&key:changedPanels){
     auto it=panelValues.find(key);

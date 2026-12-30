@@ -30,11 +30,15 @@ S previewImport(Profile &p) {
     s += r.file + L"\r\n";
   }
   for(auto&o:p.options){
-    bool local=o.kind==Script||o.kind==Rgb||o.kind==Trigger||o.kind==Schedule||o.kind==Controller||o.kind==Cycle||o.kind==Deck;
+    if(o.kind==Streaming){
+      if(!o.data.empty())s+=L"Custom browser removed. Uses default browser.\r\n";
+      o.label.clear();o.data.clear();
+    }
+    bool local=o.kind==DisplayEvent||o.kind==Chain||o.kind==Wallpaper||o.kind==Script||o.kind==Rgb||o.kind==Trigger||o.kind==Schedule||o.kind==Controller||o.kind==Cycle||o.kind==Deck;
     s+=S(local?L"Removed on import: ":L"")+describe(o)+L"\r\n";
   }
   p.options.erase(remove_if(p.options.begin(),p.options.end(),[](auto&o){
-    return o.kind==Script||o.kind==Rgb||o.kind==Trigger||o.kind==Schedule||o.kind==Controller||o.kind==Cycle||o.kind==Deck;
+    return o.kind==DisplayEvent||o.kind==Chain||o.kind==Wallpaper||o.kind==Script||o.kind==Rgb||o.kind==Trigger||o.kind==Schedule||o.kind==Controller||o.kind==Cycle||o.kind==Deck;
   }),p.options.end());
   return s;
 }

@@ -14,7 +14,7 @@ struct Handle {
   }
 };
 DWORD fetch(LPCWSTR server, const S &path, string &body, size_t limit) {
-  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.7.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.9.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                        nullptr, nullptr, 0)};
   if (!s.h)
     return 0;
@@ -88,14 +88,14 @@ void work(HWND w, releases::Release release) {
     releases::Version latest{}, installed{};
     if (status == 404)
       result->message =
-          L"No stable release was found on GitHub. Installed version Beta 0.7.";
+          L"No stable release was found on GitHub. Installed version Beta 0.9.0.";
     else if (status != 200 || !releases::metadata(data, release) ||
              !releases::parseVersion(release.tag, latest) ||
              !releases::parseVersion(releases::currentVersion, installed))
       result->message = L"Could not check GitHub releases. Check your "
                         L"connection or try again later.";
     else if (latest <= installed)
-      result->message = L"DisplayProfile MAX Beta 0.7 is up to date.";
+      result->message = L"DisplayProfile MAX Beta 0.9.0 is up to date.";
     else if (release.digest.empty())
       result->message = L"The new release has no verifiable "
                         L"DisplayProfileMAXSetup.exe. No update was installed.";

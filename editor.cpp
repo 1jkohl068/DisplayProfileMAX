@@ -56,6 +56,7 @@ bool showingReset=false;
 #include "app_picker.h"
 #include "features.h"
 #include "extra_editor.h"
+#include "wizard9.h"
 S layout(const Profile &p) {
   S text;
   for (auto &d : p.screens)
@@ -98,6 +99,7 @@ void details() {
   EnableWindow(GetDlgItem(host, 16), selected != 0 && !updater::running);
 }
 void render() {
+  KillTimer(host,95);
   building = true;
   SendMessageW(host, WM_SETREDRAW, FALSE, 0);
   while (HWND w = GetWindow(host, GW_CHILD))
@@ -105,7 +107,7 @@ void render() {
   HWND first = nullptr;
   if (!page) {
     label(L"Profiles", 30, 22, 160, 44, 1);
-    label(L"Beta 0.7", 163, 36, 110);
+    label(L"Beta 0.9.0", 163, 36, 110);
     button(82,L"Choose features...",321,24,178);
     button(10, L"Create new profile", 513, 24, 177);
     first = control(12, L"LISTBOX", L"", 30, 88, 242, 306,
@@ -127,6 +129,7 @@ void render() {
                      : showingReset ? L"Startup settings restored. Saved profiles are unchanged."
                      : L"Double-click a profile to apply it.",
           30, 467, 650, 24, 0, 71);
+    control(93,WC_LINK,L"<a>Report bugs/request features</a>",430,502,263,28,WS_TABSTOP);
   } else {
     int step=int(find(steps.begin(),steps.end(),page)-steps.begin())+1;
     label((indexEdit == 0  ? S(L"EDIT DEFAULT")
@@ -202,7 +205,7 @@ void render() {
       send(44, LB_SETHORIZONTALEXTENT, px(1600));
       send(44, LB_SETCURSEL, 0);
     }
-    if(page>=Trigger)extraStep();
+    if(page==Streaming||page==Condition||page==Delay||page==Wallpaper)wizard9();else if(page>=Trigger)extraStep();
     if(page==Steam){
       label(L"Choose what Steam should do when this profile runs.",36,124,640);
       Devices choices = {{L"0", steam[0]}, {L"1", steam[1]}, {L"2", steam[2]}, {L"3", steam[3]}, {L"4", steam[4]}};
@@ -215,7 +218,7 @@ void render() {
               BS_AUTOCHECKBOX | WS_TABSTOP);
       send(78, BM_SETCHECK, BST_UNCHECKED);
       label(indexEdit == 0 ? L"If startup is enabled, these actions also run at sign-in."
-                           : uses(draft,Trigger)||uses(draft,Schedule)||uses(draft,Controller) ? L"Saving enables automatic triggers even if Apply is unchecked." : L"Leave unchecked to save without switching profiles.",
+                           : uses(draft,Trigger)||uses(draft,Schedule)||uses(draft,Controller)||uses(draft,DisplayEvent) ? L"Saving enables automatic triggers even if Apply is unchecked." : L"Leave unchecked to save without switching profiles.",
             36, 371, 635, 55);
     }
   }
@@ -228,6 +231,7 @@ void render() {
   SetFocus(first ? first : GetDlgItem(host, 22));
 }
 bool commit(Profiles next, int pick) {
+  if(!validChains(next)){info(L"Check chained profiles for loops, deleted targets or more than 64 steps.",host);return false;}
   auto conflict=triggerConflict(next);
   if(!conflict.empty()){info(L"Another profile uses this trigger. Choose a different one.\n"+conflict,host);return false;}
   if (!valid(next)) {
@@ -266,6 +270,7 @@ void collectDevices() {
 bool hasEdits(){
  if(!page)return false;
  Profile now=draft;
+ if(page==Streaming){collect9(false);swap(now,draft);}
  if(page==Basics){
    wchar_t name[41]{};GetDlgItemTextW(host,30,name,41);now.name=name;
    int i=send(31,CB_GETCURSEL);
@@ -283,6 +288,7 @@ bool hasEdits(){
  return !sameDraft(now,original);
 }
 void applySelected() {
+  KillTimer(host,95);
   HWND tray = trayWindow();
   if (tray && PostMessageW(tray, applyMsg, selected, 0))
     SetDlgItemTextW(host, 71, L"Applying profile...");
@@ -347,6 +353,26 @@ void queueImport(const S &path) {
   PostMessageW(host,openProfileMsg,0,0);
 }
 
+void backupSettings(bool saving){
+ auto path=fileDialog(L"DisplayProfile MAX backup\0*.dpbackup\0",L"dpbackup",saving);
+ if(path.empty())return;
+ if(saving){
+   if(!putText(path,backupText({preferences(),readSystemKeys(),order,startup(),profiles})))info(L"Could not write backup.",host);
+   return;
+ }
+ Backup b;
+ auto data=readText(path);
+ if(!parseBackup(data,b)){info(L"Invalid backup or conflicting shortcuts.",host);return;}
+ if(!ask(host,L"Replace all profiles, shortcuts, options and sign-in settings with "+to_wstring(b.profiles.size())+
+   L" backed-up profiles?\n\nOnly restore your own trusted backups. They can run programs and scripts automatically, open websites and close apps. Make a backup first to keep current settings."))return;
+ auto temp=settings+L".restore";
+ bool ok=putText(temp,data)&&SendMessageW(trayWindow(),backupMsg,0,0)==1;
+ DeleteFileW(temp.c_str());
+ if(!ok){info(L"Restore failed. Check shortcuts, permissions or a switch in progress.",host);return;}
+ profiles=b.profiles;order=b.order;selected=active=0;hasWarning=showingReset=false;
+ CheckMenuItem(GetSubMenu(GetMenu(host),0),17,MF_BYCOMMAND|(startup()?MF_CHECKED:MF_UNCHECKED));
+ render();
+}
 void command(int id, int code) {
   if (building)
     return;
@@ -357,7 +383,7 @@ void command(int id, int code) {
     if(updater::running&&id!=12)return;
     if(id==89){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);return;}
     if(id==82){chooseFeatures();return;}
-    if(id==85){info(L"DisplayProfile MAX Beta 0.7\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX Beta 0.9.0\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if(id==80&&!updater::running){
       manageKeys();
@@ -382,7 +408,8 @@ void command(int id, int code) {
       requestImport(choose(host, true),true);
       return;
     }
-    if (id == 10 || id == 14) {
+    if(id==91||id==92){backupSettings(id==91);return;}
+    if (id == 10 || id == 14||id==90) {
       indexEdit = id == 14 ? selected : -1;
       if (indexEdit < 0 && profiles.size() >= 64) {
         info(L"Delete a profile before adding another.", host);
@@ -391,6 +418,7 @@ void command(int id, int code) {
       draft = indexEdit < 0 ? Profile{} : profiles[selected];
       if (indexEdit < 0)
         draft.name.clear();
+      if(id==90)draft=duplicateProfile(profiles,selected);
       beginBuilder();
       render();
     }
@@ -423,6 +451,7 @@ void command(int id, int code) {
       commit({Profile{}}, 0);
     return;
   }
+  if(id>=120&&id<=147){command9(id,code);return;}
   if(page>=Trigger&&id>=103&&id<=107){editExtra(id);return;}
   if (id == 20) {
     if (!hasEdits() || ask(host, L"Discard your changes?")) {
@@ -468,13 +497,14 @@ void command(int id, int code) {
   }
   if (id != 21 && id != 22)
     return;
+  if(!collect9(id==22))return;
   if (page == 1) {
     wchar_t name[41]{};
     GetDlgItemTextW(host, 30, name, 41);
     draft.name = name;
     int i = send(31, CB_GETCURSEL);
     if(i>=0&&i<(int)keys.size())draft.key=i?keys[i]:0;
-    auto conflict=keyConflict(draft.key,indexEdit<0?-1:indexEdit+3);
+    auto conflict=keyConflict(draft.key,indexEdit<0?-1:indexEdit+4);
     if(!conflict.empty()){
       info(shortcut(draft.key)+L" is already used by "+conflict+L".",host);
       return;
@@ -502,11 +532,13 @@ void command(int id, int code) {
         !ask(host, L"Save your default profile? If startup is enabled, these "
                    L"actions will run every time you sign in."))
       return;
+    pruneRules(draft);
     auto v = profiles;
     if (indexEdit < 0)
       v.push_back(draft);
     else
       v[indexEdit] = draft;
+    if(indexEdit>=0)renameChains(v,profiles[indexEdit].name,draft.name);
     bool applyNow = send(78, BM_GETCHECK) == BST_CHECKED;
     if (commit(v, indexEdit < 0 ? (int)v.size() - 1 : indexEdit) && applyNow)
       applySelected();
@@ -560,6 +592,7 @@ void draw(DRAWITEMSTRUCT &d) {
 }
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if(m==restoredMsg){
+    KillTimer(host,95);
     if(a)showingReset=true;
     hasWarning=!a;
     if(!page) {
@@ -644,7 +677,19 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     SetTextColor(dc, GetDlgCtrlID((HWND)b) == 71 ? muted : ink);
     return (LRESULT)bg;
   }
+  if(m==WM_NOTIFY&&a==93){
+    auto c=((NMHDR*)b)->code;
+    if(c==NM_CLICK||c==NM_RETURN)launch(L"https://forms.gle/aQJszEdCQRHU16uD6");
+    return 0;
+  }
+  if(m==WM_TIMER&&a==95){
+    KillTimer(host,95);
+    if(!page)SetDlgItemTextW(host,71,L"Double-click a profile to apply it.");
+    return 0;
+  }
   if (m == statusMsg) {
+    KillTimer(host,95);
+    if(!page&&!b)SetTimer(host,95,5000,nullptr);
     showingReset=SendMessageW(trayWindow(),resultMsg,0,0)!=0;
     if (a < profiles.size())
       active = a;
@@ -698,7 +743,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
     info(L"Cannot start DisplayProfile MAX. Run setup again.");
     return 1;
   }
-  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LISTVIEW_CLASSES|ICC_DATE_CLASSES};
+  INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LINK_CLASS|ICC_LISTVIEW_CLASSES|ICC_DATE_CLASSES};
   InitCommonControlsEx(&controls);
   // Remove a prior downloaded setup once it has exited.
   DeleteFileW((dir + L"\\DisplayProfileMAXUpdate.exe").c_str());
@@ -728,13 +773,13 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(720), px(548)};
   AdjustWindowRect(&r, style, TRUE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, L"DisplayProfile MAX Beta 0.7", style,
+  host = CreateWindowW(wc.lpszClassName, L"DisplayProfile MAX Beta 0.9.0", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);
   if (!host)
     return 1;
-  if(!readData(featureFile(),&order,sizeof(order))||!validOrder(order))order=defaultOrder();
+  order=readOrder();
   menus();
   render();
   ShowWindow(host, SW_SHOW);

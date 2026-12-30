@@ -1,15 +1,22 @@
 #pragma once
 Order order=defaultOrder();
 vector<int> steps;
-S featureFile(){return dir+L"\\builder.dat";}
+
 Profile original;
 void beginBuilder(){
   original=draft;
-  steps=stepsFor(order,draft);
+  steps=stepsFor(order,draft,preferences().wall);
   page=Basics;
 }
 struct Chooser{
   Order list;
+  bool wallpaper=preferences().wall;
+  int count(){return featureCount-int(!wallpaper);}
+  void filter(){
+    if(wallpaper)return;
+    auto it=find_if(list.begin(),list.end(),[](int k){return abs(k)==Wallpaper;});
+    if(it!=list.end())rotate(it,it+1,list.end());
+  }
   HWND view=nullptr;
   int drag=-1;
   HWND tip=nullptr;
@@ -30,6 +37,10 @@ struct Chooser{
   }
   static LRESULT CALLBACK track(HWND w,UINT m,WPARAM a,LPARAM b,UINT_PTR,DWORD_PTR data){
     auto &p=*(Chooser*)data;
+    if(m==WM_SYSKEYDOWN&&(a==VK_UP||a==VK_DOWN)){
+      int i=ListView_GetNextItem(w,-1,LVNI_SELECTED);
+      p.move(i,i+(a==VK_UP?-1:1));return 0;
+    }
     if(m==WM_MOUSEMOVE&&p.drag<0){
       TRACKMOUSEEVENT ev{sizeof(ev),TME_LEAVE,w,0};TrackMouseEvent(&ev);
       LVHITTESTINFO hit{};GetCursorPos(&hit.pt);ScreenToClient(w,&hit.pt);
@@ -40,21 +51,22 @@ struct Chooser{
     return DefSubclassProc(w,m,a,b);
   }
   void sync(){
-    for(int i=0;i<featureCount;i++)
+    for(int i=0;i<count();i++)
       list[i]=(ListView_GetCheckState(view,i)?1:-1)*abs(list[i]);
   }
   void refresh(int row){
     help(-1);ListView_DeleteAllItems(view);
-    for(int i=0;i<featureCount;i++){
+    for(int i=0;i<count();i++){
       LVITEMW item{};item.iItem=i;item.mask=LVIF_TEXT;
-      item.pszText=const_cast<wchar_t*>(title(abs(list[i])));
+      S caption=S(L"\u2550   ")+title(abs(list[i]));
+      item.pszText=caption.data();
       ListView_InsertItem(view,&item);wchar_t mark[]=L"?";ListView_SetItemText(view,i,1,mark);ListView_SetCheckState(view,i,list[i]>0);
     }
     ListView_SetItemState(view,row,LVIS_SELECTED|LVIS_FOCUSED,LVIS_SELECTED|LVIS_FOCUSED);
     ListView_EnsureVisible(view,row,FALSE);
   }
   void move(int a,int b){
-    if(a<0||b<0||a>=featureCount||b>=featureCount||a==b)return;
+    if(a<0||b<0||a>=count()||b>=count()||a==b)return;
     sync();
     if(a<b)rotate(list.begin()+a,list.begin()+a+1,list.begin()+b+1);
     else rotate(list.begin()+b,list.begin()+a,list.begin()+a+1);
@@ -63,7 +75,7 @@ struct Chooser{
   static INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
     if(m==WM_INITDIALOG){
       auto &p=*(Chooser*)b;SetWindowLongPtrW(w,DWLP_USER,b);
-      p.view=GetDlgItem(w,201);
+      p.filter();p.view=GetDlgItem(w,201);
       ListView_SetExtendedListViewStyle(p.view,LVS_EX_CHECKBOXES|LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);
       RECT r;GetClientRect(p.view,&r);
       LVCOLUMNW col{};col.mask=LVCF_WIDTH;col.cx=r.right-GetSystemMetrics(SM_CXVSCROLL)-4;
@@ -97,9 +109,9 @@ struct Chooser{
     }
     if(m==WM_CLOSE){EndDialog(w,0);return TRUE;}
     if(m!=WM_COMMAND)return FALSE;
-    int id=LOWORD(a),i=ListView_GetNextItem(p->view,-1,LVNI_SELECTED);
-    if(id==202||id==203)p->move(i,i+(id==202?-1:1));
-    if(id==204){p->list=defaultOrder();p->refresh(0);}
+    int id=LOWORD(a);
+
+    if(id==204){p->list=defaultOrder();p->filter();p->refresh(0);}
     if(id==IDCANCEL)EndDialog(w,0);
     if(id==IDOK){
       p->sync();
@@ -120,6 +132,10 @@ void menus(){
   AppendMenuW(file,MF_SEPARATOR,0,nullptr);
   AppendMenuW(file,MF_STRING,18,L"Reset all profiles...");
   AppendMenuW(file,MF_STRING,86,L"Close editor");
+  AppendMenuW(edit,MF_STRING,90,L"Duplicate profile...");
+  AppendMenuW(edit,MF_STRING,91,L"Back up settings...");
+  AppendMenuW(edit,MF_STRING,92,L"Restore backup...");
+  AppendMenuW(edit,MF_SEPARATOR,0,nullptr);
   AppendMenuW(edit,MF_STRING,11,L"Import...");
   AppendMenuW(edit,MF_STRING,15,L"Export...");
   AppendMenuW(edit,MF_STRING,87,L"Create Stream Deck shortcut...");
@@ -132,15 +148,43 @@ void menus(){
   SetMenu(host,bar);
 }
 
+void enableOptions(HWND w){
+ for(int id:{107,108,203,204})EnableWindow(GetDlgItem(w,id),IsDlgButtonChecked(w,105)==BST_CHECKED);
+ for(int id:{109,110})EnableWindow(GetDlgItem(w,id),IsDlgButtonChecked(w,106)==BST_CHECKED);
+}
 INT_PTR CALLBACK generalOptions(HWND w,UINT m,WPARAM a,LPARAM){
+ static Preferences v;
  if(m==WM_INITDIALOG){
-   CheckDlgButton(w,101,autoCloseSteam()?BST_CHECKED:BST_UNCHECKED);
-   return TRUE;
+   v=preferences();int id=101;
+   for(bool b:{v.steam,v.toggle,v.tray,v.confirm,v.puck,v.wall})CheckDlgButton(w,id++,b?BST_CHECKED:BST_UNCHECKED);
+   for(int i:{107,108}){
+     auto box=GetDlgItem(w,i);
+     SendMessageW(box,CB_ADDSTRING,0,(LPARAM)L"None");
+     for(auto&p:profiles)SendMessageW(box,CB_ADDSTRING,0,(LPARAM)p.name.c_str());
+     SendMessageW(box,CB_SETCURSEL,named(profiles,i==107?v.connected:v.disconnected)+1,0);
+   }
+   SetDlgItemTextW(w,109,v.engine.empty()?L"Auto-detect installation":v.engine.c_str());
+   enableOptions(w);return TRUE;
  }
  if(m==WM_CLOSE||(m==WM_COMMAND&&LOWORD(a)==IDCANCEL)){EndDialog(w,0);return TRUE;}
- if(m!=WM_COMMAND||LOWORD(a)!=IDOK)return FALSE;
- DWORD value=IsDlgButtonChecked(w,101)==BST_CHECKED;
- if(writeData(optionsPath(),&value,sizeof(value)))EndDialog(w,1);
+ if(m!=WM_COMMAND)return FALSE;
+ if(LOWORD(a)==105||LOWORD(a)==106){enableOptions(w);return TRUE;}
+ if(LOWORD(a)==110){
+   auto file=choose(w);if(file.empty())return TRUE;
+   if(_wcsicmp(leaf(file).c_str(),L"wallpaper32.exe")&&_wcsicmp(leaf(file).c_str(),L"wallpaper64.exe")){
+     info(L"Choose wallpaper32.exe or wallpaper64.exe.",w);return TRUE;
+   }
+   v.engine=file;SetDlgItemTextW(w,109,file.c_str());return TRUE;
+ }
+ if(LOWORD(a)!=IDOK)return FALSE;
+ int id=101;
+ for(bool*b:{&v.steam,&v.toggle,&v.tray,&v.confirm,&v.puck,&v.wall})*b=IsDlgButtonChecked(w,id++)==BST_CHECKED;
+ auto get=[&](int control){
+   int n=SendDlgItemMessageW(w,control,CB_GETCURSEL,0,0)-1;
+   return n>=0&&n<int(profiles.size())?profiles[n].name:S();
+ };
+ v.connected=get(107);v.disconnected=get(108);
+ if(savePrefs(v)){PostMessageW(trayWindow(),optionsChanged,0,0);EndDialog(w,1);}
  else info(L"Could not save options.",w);
  return TRUE;
 }

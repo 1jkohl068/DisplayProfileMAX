@@ -191,7 +191,8 @@ INT_PTR CALLBACK keep(HWND w, UINT m, WPARAM a, LPARAM) {
       return TRUE;
     }
   } else if (m == WM_COMMAND) {
-    EndDialog(w, LOWORD(a) == 1);
+    if(LOWORD(a)!=IDOK&&LOWORD(a)!=IDCANCEL)return FALSE;
+    EndDialog(w, LOWORD(a)==1?(IsDlgButtonChecked(w,101)==BST_CHECKED?2:1):0);
     return TRUE;
   } else if (m == WM_CLOSE) {
     EndDialog(w, 0);
@@ -317,10 +318,14 @@ bool displays(const Profile &p) {
     return false;
   }
   bool ok = (changed.empty()||matchScale(target,states))&&verifyCustom(target,states,changed);
-  bool keepLayout = ok && DialogBoxW(app,MAKEINTRESOURCEW(13),nullptr,keep)==1;
+  int choice=!ok?0:preferences().confirm?int(DialogBoxW(app,MAKEINTRESOURCEW(13),nullptr,keep)):1;
+  bool keepLayout=choice>0;
   confirm = nullptr;
   if (keepLayout && verifyCustom(target,states,changed) && !apply(target) &&
-      verifyCustom(target,states,changed)) return true;
+      verifyCustom(target,states,changed)){
+    if(choice==2){auto prefs=preferences();prefs.confirm=false;if(!savePrefs(prefs))warn(L"Could not save confirmation preference.");}
+    return true;
+  }
   if (apply(before) || (!changed.empty()&&!matchScale(before,live)) || !verified(before,live)) {
     warn(L"Could not verify the original layout. Check Windows Display settings. Use Extend all displays in the tray.");
   }
@@ -328,41 +333,9 @@ bool displays(const Profile &p) {
                         : L"Display settings changed unexpectedly. Requested the previous layout and skipped other actions.");
   return false;
 }
-void activate(int i) {
-  if (busy || i < 0 || i >= (int)profiles.size())
-    return;
-  busy = true;
-  warning.clear();
-  auto p = profiles[i];
-  if (displays(p)) {
-    if (p.steam == 1 && !restored && profiles[active].steam != 1) {
-      previous = active;
-    }
-    if(!p.bt.empty())changedBluetooth.insert(p.bt);
-    if (!connectDevice(p.bt))
-      warn(L"Could not reconnect " + p.btName +
-           L". Try Windows Bluetooth settings.");
-    if (!p.audio.empty()){changedAudio[0]=true;audio(p.audio);}
-    if (!p.rules.empty())
-      apps(p);
-    int action=steamAction(lastSteam,p.steam,autoCloseSteam());
-    if(action&&!requestSteam(action))warn(L"Steam unavailable.");
-    lastSteam=p.steam;
-    extras(p);
-    active = i;
-    restored = false;
-  }
-  busy = false;
-  if (resetPending) {
-    factoryReset();
-    return;
-  }
-  last = warning;
-  notify(warning);
-  if (auto w = editorWindow())
-    PostMessageW(w, statusMsg, active, !last.empty());
-}
+#include "switch.h"
 #include "automations.h"
+#include "devices.h"
 void openUI() {
   if (auto w = editorWindow())
     focusWindow(w);
@@ -375,6 +348,21 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     trayIcon();
     return 0;
   }
+  if(m==optionsChanged){devices::configure();return 0;}
+  if(m==backupMsg)return restoreBackup();
+  if(m==WM_INPUT)devices::input((HRAWINPUT)b);
+  if(m==WM_INPUT_DEVICE_CHANGE&&devices::enabled){
+    if(a==GIDC_REMOVAL)devices::state((HANDLE)b,false);
+    devices::scan();
+  }
+  if(m==WM_TIMER&&a==96){
+    if(!busy&&deadline&&GetTickCount64()>=deadline)undoSwitch();
+    else if(busy)SetTimer(w,96,500,nullptr);
+    return 0;
+  }
+  if(m==WM_TIMER&&a==97){devices::displaysChanged();return 0;}
+  if(m==WM_TIMER&&a==98){devices::scan();return 0;}
+  if(m==WM_TIMER&&a==99){devices::edge();return 0;}
   if(m==WM_TIMER&&a>=90&&a<=92){automatic::tick(int(a));return 0;}
   if(m==deckMsg){
     if(a<profiles.size()&&uses(profiles[a],Deck))activate(int(a));
@@ -393,10 +381,10 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     return 0;
   }
   if (m==factoryMsg) {factoryReset();return 0;}
-  if (m==getKeyMsg && a<3) return systemKeys[a];
+  if (m==getKeyMsg && a<4) return systemKeys[a];
   if (m==boundMsg) return registered.count(int(a));
   if (m==resultMsg) return restored;
-  if (m==changeKeyMsg && !busy && a<3 && validChord(int(b)) && (a || b)) {
+  if (m==changeKeyMsg && !busy && a<4 && validChord(int(b)) && (a || b)) {
     auto next=systemKeys;
     next[a]=int(b);
     return replaceBindings(profiles,next,true,int(b));
@@ -407,11 +395,21 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     auto old = profiles[active].name;
     auto count = profiles.size();
     auto next = load(settings + L".pending");
-    if (!valid(next)) return 0;
+    if (!valid(next)||!validChains(next)) return 0;
     int result=replaceBindings(next,systemKeys,false,int(a));
     if(result!=1)return result;
+    auto pref=preferences();
+    for(auto name:{&pref.connected,&pref.disconnected}){
+      int i=named(profiles,*name);
+      if(i>=0&&named(next,*name)<0)*name=count==next.size()?next[i].name:L"";
+    }
+    if(undo&&count==next.size()){
+      int j=named(profiles,undo->name);if(j>=0)undo->name=next[j].name;
+    }
+    if(!savePrefs(pref))notify(L"Check Steam Controller assignments.");
+    if(count!=next.size()&&named(next,old)<0)applied=false;
     profiles = next;
-    automatic::configure();
+    configureAll();
     if (count != profiles.size())
       active = 0;
     previous = -1;
@@ -434,14 +432,15 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     auto entry=registered.find(int(a));
     if(entry==registered.end())return 0;
     int id=entry->second;
-    if(id==68)activate(automatic::nextCycle());
+    if(id==undoAction)undoSwitch();
+    else if(id==cycleAction)activate(automatic::nextCycle());
     else if(id==resetAction)factoryReset();
     else if(id==extendAction) {
       if(confirm)EndDialog(confirm,0);
       else if(!busy)recover();
     } else if(id==returnAction) {
       if(previous>=0)activate(previous);
-    } else activate(id-1);
+    } else activate(keyboardTarget(id-1,active,applied,preferences().toggle));
     return 0;
   }
   if (m == WM_APP + 1) {
@@ -450,6 +449,14 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (b == WM_RBUTTONUP) {
       HMENU menu = CreatePopupMenu();
       AppendMenuW(menu, 0, 1, L"Open DisplayProfile MAX");
+      if(preferences().tray){
+        HMENU sub=CreatePopupMenu();
+        for(int i=0;i<int(profiles.size());i++){
+          S name;for(auto c:profiles[i].name){if(c=='&')name+=c;name+=c;}
+          AppendMenuW(sub,(applied&&active==i?MF_CHECKED:0)|(busy?MF_GRAYED:0),100+i,name.c_str());
+        }
+        AppendMenuW(menu,MF_POPUP,(UINT_PTR)sub,L"Switch profile");
+      }
       AppendMenuW(menu,0,4,(L"Reset all functions\t"+shortcut(systemKeys[0])).c_str());
       AppendMenuW(menu,0,5,L"Extend all displays");
       if (!last.empty())
@@ -462,6 +469,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
       int result = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x,
                                   pt.y, 0, w, nullptr);
       DestroyMenu(menu);
+      if(result>=100)activate(result-100);
       if (result == 1)
         openUI();
       if (result == 2)
@@ -521,7 +529,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR cmd, int) {
   remember(states,observe(current()));
   trayIcon();
   hotkeys();
-  automatic::configure();
+  configureAll();
   if(!warning.empty()){last=warning;notify(last);}
   if (!savedSnapshot) {
     last=initialModes.empty()?L"Startup capture failed. Display switches disabled until restart.":
