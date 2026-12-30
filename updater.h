@@ -14,7 +14,7 @@ struct Handle {
   }
 };
 DWORD fetch(LPCWSTR server, const S &path, string &body, size_t limit) {
-  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.9.2", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.9.3", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                        nullptr, nullptr, 0)};
   if (!s.h)
     return 0;
@@ -91,7 +91,7 @@ void work(HWND w, releases::Release release) {
       result->message=L"Could not check GitHub releases. Check your connection or try again later.";
     else if(release.tag.empty())
       result->message=L"DisplayProfile MAX "+wide(releases::currentVersion)+L" is up to date.";
-    else if (release.digest.empty())
+    else if (!portable&&release.digest.empty())
       result->message = L"The new release has no verifiable "
                         L"DisplayProfileMAXSetup.exe. No update was installed.";
     else

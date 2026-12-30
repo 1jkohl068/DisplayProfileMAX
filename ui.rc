@@ -2,8 +2,8 @@
 #include <commctrl.h>
 1 ICON "displayprofilemax.ico"
 1 VERSIONINFO
- FILEVERSION 0,9,2,0
- PRODUCTVERSION 0,9,2,0
+ FILEVERSION 0,9,3,0
+ PRODUCTVERSION 0,9,3,0
  FILEOS 0x40004
  FILETYPE 1
 BEGIN
@@ -13,8 +13,8 @@ BEGIN
  BEGIN
  VALUE "FileDescription","DisplayProfile MAX"
  VALUE "ProductName","DisplayProfile MAX"
- VALUE "ProductVersion","Beta 0.9.2"
- VALUE "FileVersion","0.9.2"
+ VALUE "ProductVersion","Beta 0.9.3"
+ VALUE "FileVersion","0.9.3"
  END
  END
  BLOCK "VarFileInfo"

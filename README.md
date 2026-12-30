@@ -4,11 +4,13 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 
 **Windows 11 x64** · [Downloads](https://github.com/1jkohl068/DisplayProfileMAX/releases) · [Source license](LICENSE)
 
-**[Download DisplayProfile MAX Beta 0.9.2](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.9.2-beta)** for Windows 11 x64. Exit any previous tray process before installing.
+**[Download DisplayProfile MAX Beta 0.9.3](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.9.3-beta)** for Windows 11 x64. Exit any previous tray process before installing.
 
-[Full Beta 0.9.2 changelog](RELEASE-0.9.2.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
+[Full Beta 0.9.3 changelog](RELEASE-0.9.3.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
 
-**Upgrading from 0.9.0** — install 0.9.2 manually once to enable beta update checks.
+**Upgrading from 0.9.0** — install 0.9.3 manually once to enable beta update checks.
+
+**[Download the portable ZIP](https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v0.9.3-beta/DisplayProfileMAX-Beta-0.9.3-portable-win64.zip)** · Extract everything into a writable folder and open **DisplayProfileMAX.exe**. Keep both programs and **Portable.txt** together. No setup or administrator rights are needed to run the app. Profiles and settings stay in the adjacent **Data** folder. To move profiles from an installation, use Edit → Back up settings, exit the installed tray app and use Edit → Restore backup in the portable copy. Portable mode ignores sign-in registration and does not register file associations. Keep a private copy of your Data folder before moving or updating.
 
 ## Features
 
@@ -23,7 +25,7 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 - **Bluetooth and sound** — reconnect a paired device and switch playback and communications output.
 - **Applications** — choose running programs or browse for an executable. Open an app once, request a normal close or force it to exit.
 - **Steam** — open or close Steam, enter or exit Big Picture and return to the previous profile with a shortcut.
-- **Shortcuts and recovery** — check conflicts in Shortcut Manager and restore supported startup settings from the tray menu or keyboard.
+- **Shortcuts and recovery** — check conflicts in Shortcut Manager and restore supported pre-switch settings from the tray menu or keyboard.
 - **Sharing** — export individual profiles, preview imports and optionally open `.dpmax` files from Explorer.
 - **Tray and setup** — close the editor while shortcuts keep working. Choose the installation folder, run at sign-in, edit the default profile, check for updates or reset all profiles.
 
@@ -68,7 +70,7 @@ Saving a trigger starts monitoring it. Hiding a step changes the builder only. T
 | UI open | 5 MB | 0% | 0 MB |
 | UI closed, tray app running | 2 MB | 0% | 0 MB |
 
-These are earlier idle observations supplied by the project owner, not benchmarks for Beta 0.9.2. Memory varies with devices, loaded components, active triggers and recent actions. The wallpaper thumbnail browser runs only in the editor.
+These are earlier idle observations supplied by the project owner, not benchmarks for Beta 0.9.3. Memory varies with devices, loaded components, active triggers and recent actions. The wallpaper thumbnail browser runs only in the editor.
 
 ## Privacy and permissions
 
@@ -98,13 +100,12 @@ The first profile is always the default. Initially it does nothing. Editing it c
 
 ## Reset all functions
 
-DisplayProfile MAX records the active display paths, modes, positions, primary display, rotation, refresh timing and effective DPI in `%LOCALAPPDATA%\DisplayProfileMAXData\startup-displays.bin` when the tray process starts. It does this before applying the sign-in profile. Opening or closing the editor leaves this snapshot alone. Exiting and relaunching the tray app replaces it with a new baseline. Recovery uses an in-memory copy of the same data.
+Press **Ctrl + Alt + F11** or right-click the tray icon and choose **Reset all functions** to restore supported settings from immediately before the last profile switch. The main window shows your current shortcut. Change it in **Shortcut Manager**. A pending display confirmation or action delay can be cancelled with the same command.
 
-Press **Ctrl + Alt + F11** or right-click the tray icon and choose **Reset all functions**. This also cancels a pending display confirmation. You can change the key in **Shortcut Manager**. Saved profiles and shortcuts stay intact. **File → Reset all profiles** deletes profiles instead.
+Reset and Undo last switch use the same one-step snapshot. It lasts until another switch, recovery, backup restore or tray exit. Opening and closing the editor leaves it intact. With no switch to undo, Reset makes no changes. It never deletes profiles or shortcuts. **File → Delete all profiles** is the separate command for clearing saved profiles.
 
-- DisplayProfile MAX restores the startup display arrangement and attempts to undo supported settings changed by profiles. It records the initial audio and microphone defaults for each Windows role, power plan, accessible monitor brightness and HDR, Bluetooth connections and Steam state in `startup-functions.dat` alongside the display snapshot.
-- Running program paths, visible window positions and per-session volume levels stay in memory. A window, session or monitor first available later is sampled before the first change. Do not disturb is read before its first change so launching DisplayProfile MAX does not open Windows Settings.
-- Recovery can request a normal close for apps it launched and reopen programs it closed that were running at startup. It cannot recover documents, arguments or lost work. Reset never force-quits an app. Automatic app triggers ignore changes during reset and for five seconds afterward.
+- DisplayProfile MAX keeps its startup diagnostics in `startup-displays.bin` and `startup-functions.dat`. The pre-switch recovery data stays in memory. Recovery covers display arrangements, Windows audio defaults, power settings, compatible displays, Bluetooth devices, Steam and supported application state.
+- Recovery can request a normal close for apps it launched and reopen programs it closed. It cannot recover documents, arguments or lost work. Reset never force-quits an app. Automatic app triggers ignore changes during recovery and for five seconds afterward.
 - Steam state detection and connection recovery depend on the client and hardware. Classic Bluetooth disconnections can require manual action. Scripts have no general undo operation. Restore OpenRGB and Wallpaper Engine manually. Close browser tabs yourself. Screen timeouts and Windows color settings are tracked in memory. Night light is sampled on first use. Open **Last switch warnings** in the tray for problems.
 - Windows controls scaling. DisplayProfile MAX checks the restored settings and attempts to return to the preceding layout if verification fails. If monitors were unplugged, reconnect them. **Extend all displays** in the tray and Windows' **Win + P** are fallback options.
 - If startup capture fails, DisplayProfile MAX reports the problem and skips the sign-in profile. Restart the tray after checking your displays.
@@ -130,9 +131,9 @@ DisplayProfile MAX rejects duplicate combinations, reserved keys and plain typin
 
 ## Updates
 
-Choose **File → Check for updates**. Beta builds check recent published 0.x betas and stable releases. From 1.0 onward, only stable releases are checked. This contacts GitHub for [1jkohl068/DisplayProfileMAX](https://github.com/1jkohl068/DisplayProfileMAX/releases). No scheduled checks run in the tray. If you approve a newer build, DisplayProfile MAX downloads the installer over HTTPS, checks the SHA-256 digest provided by GitHub, opens setup and requests that the tray app exit. Choose **Update** in setup. If the tray is busy, finish the switch and exit from its menu first. A cancelled setup leaves the installed version in place. Reopen it from Start.
+Choose **File → Check for updates**. Beta builds check recent published 0.x betas and stable releases. From 1.0 onward, only stable releases are checked. This contacts GitHub for [1jkohl068/DisplayProfileMAX](https://github.com/1jkohl068/DisplayProfileMAX/releases). No scheduled checks run in the tray. Portable copies offer to open the release page for a new ZIP. Exit the tray app and update both executables together, preserving Portable.txt and Data. For installed copies, if you approve a newer build, DisplayProfile MAX downloads the installer over HTTPS, checks the SHA-256 digest provided by GitHub, opens setup and requests that the tray app exit. Choose **Update** in setup. If the tray is busy, finish the switch and exit from its menu first. A cancelled setup leaves the installed version in place. Reopen it from Start.
 
-For maintainers, publish beta releases as GitHub prereleases with tags such as `v0.9.2-beta` and stable releases with tags such as `v1.0.0`. Attach the standalone `DisplayProfileMAXSetup.exe` asset. The updater rejects missing or mismatched installer digests. The build is unsigned.
+For maintainers, publish beta releases as GitHub prereleases with tags such as `v0.9.3-beta` and stable releases with tags such as `v1.0.0`. Attach the standalone `DisplayProfileMAXSetup.exe` asset. The updater rejects missing or mismatched installer digests. The build is unsigned.
 
 ## Moving existing profiles
 
@@ -144,7 +145,7 @@ This installation uses a separate settings directory. It leaves previous install
 
 Select a profile and choose **Export** to save one .dpmax file. Click **Import** or double-click a registered file in Explorer. Both show **Do you really want to import this profile?** with a scrollable summary of the requested shortcut, screens, devices, Steam actions and app paths. Cancel leaves your current draft alone. Import opens the reviewed copy in the builder. You still choose whether to save or apply it. Check paths and hardware on the destination PC. Reconnect devices and select your local displays if necessary. Only open profiles from trusted sources. They include device identifiers and executable paths. Imported Force exit rules become Close.
 
-**Reset all** clears saved profiles and recreates a blank Default. It leaves exported files, the startup preference and current Windows settings alone. Setup removal preserves profile data in %LOCALAPPDATA%\DisplayProfileMAXData. This fresh format does not load the earlier prototype's settings.
+**File → Delete all profiles** clears saved profiles and recreates a blank Default. It leaves exported files, the startup preference and current Windows settings alone. Setup removal preserves profile data in %LOCALAPPDATA%\DisplayProfileMAXData. This fresh format does not load the earlier prototype's settings.
 
 ## Build and test
 

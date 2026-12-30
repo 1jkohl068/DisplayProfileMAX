@@ -52,7 +52,7 @@ bool restoreStartup() {
     }
   }
   if(target.paths.empty() || apply(target,false)){
-    last=L"Could not restore startup displays. Reconnect the original monitors and try again.";
+    last=L"Could not restore previous displays. Reconnect the original monitors and try again.";
     return false;
   }
   if(matchScale(target,initialModes)&&verified(target,initialModes)&&!apply(target)&&verified(target,initialModes)){
@@ -60,27 +60,16 @@ bool restoreStartup() {
     return true;
   }
   bool reverted=!before.paths.empty()&&!apply(before)&&matchScale(before,live)&&verified(before,live);
-  last=reverted?L"Startup settings did not match. Returned to the previous layout.":
+  last=reverted?L"Previous settings did not match. Returned to the previous layout.":
       L"Could not verify display recovery. Use Win + P or Extend all displays in the tray.";
   return false;
 }
-extern vector<Screen> homeScreens;
-void forgetSwitch();
+void undoSwitch();
 void factoryReset() {
   if(busy){
     resetPending=true;
     if(confirm)EndDialog(confirm,0);
     return;
   }
-  busy=true;
-  forgetSwitch();
-  bool ok=restoreStartup();if(ok)homeScreens.clear();
-  warning.clear();
-  restoreFunctions();
-  ignoreAppEdgesUntil=GetTickCount64()+5000;
-  if(!warning.empty()){last+=L"\n"+warning;ok=false;}
-  busy=false;
-  resetPending=false;
-  if(!ok)notify(last);
-  if(auto w=editorWindow())PostMessageW(w,restoredMsg,ok,0);
+  undoSwitch();
 }

@@ -1,0 +1,19 @@
+DisplayProfile MAX for Windows 11 x64
+
+Keep this file beside both executables. Its presence enables portable mode.
+
+1. Extract the entire ZIP to a writable folder you trust.
+2. Exit any running copy from its tray menu.
+3. Open DisplayProfileMAX.exe. No setup is required.
+
+The app saves settings, profiles and device snapshots in the Data folder here.
+Keep Data private. Exports and backups can include paths and device identifiers.
+Use Edit > Back up settings and Edit > Restore backup to transfer settings.
+Only restore trusted backups. Profiles may run scripts and external programs.
+
+Closing the editor leaves the tray app running. Exit from its tray menu
+before moving the folder or disconnecting the drive. To update, replace both
+executables together and keep Data and Portable.txt. Portable mode skips
+sign-in registration and file associations. Windows settings changed by
+profiles can persist after exiting. Use Reset all functions before exiting
+to reverse the most recent switch where supported.

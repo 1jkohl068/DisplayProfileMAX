@@ -159,11 +159,14 @@ Devices outputs(EDataFlow flow=eRender) {
 #include <bluetoothapis.h>
 #include <commctrl.h>
 S dir, settings, core, ui;
+bool portable=false;
 const wchar_t *runKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 bool startup() {
+  if(portable)return false;
   return !reg(HKEY_CURRENT_USER, runKey, L"DisplayProfile MAX").empty();
 }
 bool setStartup(bool on) {
+  if(portable)return true; // Backups must never register a portable copy.
   S cmd = L"\"" + core + L"\" --startup";
   if (!on)
     return !startup() ||
@@ -171,18 +174,33 @@ bool setStartup(bool on) {
   return !RegSetKeyValueW(HKEY_CURRENT_USER, runKey, L"DisplayProfile MAX", REG_SZ,
                           cmd.c_str(), (cmd.size() + 1) * 2);
 }
-bool init(HINSTANCE h) {
+bool init(HINSTANCE h,bool setup=false) {
   app = h;
   SetProcessDPIAware();
   CoInitialize(nullptr);
   wchar_t b[1024]{};
-  if (FAILED(SHGetFolderPathW(nullptr, CSIDL_LOCAL_APPDATA, nullptr, 0, b)))
-    return false;
-  dir = S(b) + L"\\DisplayProfileMAXData";
-  CreateDirectoryW(dir.c_str(), nullptr);
-  settings = dir + L"\\profiles.dat";
-  GetModuleFileNameW(nullptr, b, 1024);
-  S root = S(b).substr(0, S(b).find_last_of(L'\\') + 1);
+  DWORD length=GetModuleFileNameW(nullptr,b,1024);
+  if(!length||length>=1024)return false;
+  S root=S(b).substr(0,S(b).find_last_of(L'\\')+1);
+  portable=!setup&&exists(root+L"Portable.txt");
+  if(portable){
+    dir=root+L"Data";
+    if((!CreateDirectoryW(dir.c_str(),nullptr)&&GetLastError()!=ERROR_ALREADY_EXISTS)||
+       !exists(root+L"DisplayProfileMAX.exe")||!exists(root+L"DisplayProfileMAX.UI.exe")){
+      info(L"Extract the entire portable ZIP into a writable folder first.");return false;
+    }
+    S probe=dir+L"\\.write-"+to_wstring(GetCurrentProcessId());
+    HANDLE test=CreateFileW(probe.c_str(),GENERIC_WRITE,0,nullptr,CREATE_NEW,FILE_FLAG_DELETE_ON_CLOSE,nullptr);
+    if(test==INVALID_HANDLE_VALUE){
+      info(L"Portable mode needs a writable Data folder. Move the extracted files to a folder you own.");return false;
+    }
+    CloseHandle(test);
+  }else{
+    if(FAILED(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA,nullptr,0,b)))return false;
+    dir=S(b)+L"\\DisplayProfileMAXData";
+    CreateDirectoryW(dir.c_str(),nullptr);
+  }
+  settings=dir+L"\\profiles.dat";
   core = root + L"DisplayProfileMAX.exe";
   ui = root + L"DisplayProfileMAX.UI.exe";
   return true;
@@ -199,6 +217,16 @@ constexpr UINT reloadMsg = WM_APP + 10, applyMsg = WM_APP + 11,
                statusMsg = WM_APP + 12;
 HWND trayWindow() { return FindWindowW(L"DisplayProfileMAXCore2", nullptr); }
 HWND editorWindow() { return FindWindowW(L"DisplayProfileMAXEditor2", nullptr); }
+bool sameCopy(HWND w,const S&expected){
+  if(!w)return true;
+  DWORD pid=0;GetWindowThreadProcessId(w,&pid);
+  HANDLE process=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
+  wchar_t path[1024]{};DWORD len=1024;
+  bool match=process&&QueryFullProcessImageNameW(process,0,path,&len)&&!_wcsicmp(path,expected.c_str());
+  if(process)CloseHandle(process);
+  if(!match)info(L"Exit the other copy of DisplayProfile MAX from its tray menu before opening this one.");
+  return match;
+}
 void focusWindow(HWND w) {
   if (IsIconic(w))
     ShowWindow(w, SW_RESTORE);

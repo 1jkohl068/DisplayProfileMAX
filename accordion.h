@@ -1,6 +1,13 @@
 #pragma once
+#include "edit_scroll.h"
 bool hideUnused=false;
-int offset=0,total=0,anchor=0;
+int offset=0,total=0,anchor=0,anchorTop=0;
+void rememberHeader(int k){
+ anchor=k;
+ RECT r{};GetWindowRect(GetDlgItem(pane,300+k),&r);
+ MapWindowPoints(nullptr,pane,(POINT*)&r,2);
+ anchorTop=r.top;
+}
 constexpr int viewHeight=378, rowHeight=49;
 S stepSummary(const Profile&p,int k){
  if(!uses(p,k))return k==Displays&&indexEdit==0?L"Return to previous screens":L"Not configured";
@@ -35,7 +42,7 @@ bool changedStep(int k){
 }
 void scrollEdit(int target){
  if(!pane)return;
- int old=offset;offset=clamp(target,0,max(0,total-px(viewHeight)));
+ int old=offset;offset=editOffset(target,total,px(viewHeight));
  SetScrollPos(pane,SB_VERT,offset,TRUE);
  if(old==offset)return;
  for(HWND child=GetWindow(pane,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)){
@@ -79,22 +86,50 @@ void editFrame(){
  pane=CreateWindowExW(WS_EX_CONTROLPARENT,L"STATIC",L"",WS_CHILD|WS_VISIBLE|WS_CLIPCHILDREN|WS_VSCROLL,
     px(15),px(101),px(693),px(viewHeight),host,(HMENU)96,app,nullptr);
  SetWindowSubclass(pane,paneProc,1,0);
- int y=0,expanded=0,focus=0;
+ // Render feature controls first, then fit the remaining rows around them.
+ int y=0;
  for(int k:steps){
    if(k==Basics||k==Review||(hideUnused&&!uses(draft,k)&&page!=k))continue;
-   if(anchor==k)focus=y;
+   y+=rowHeight;
+   if(k==page){shiftY=y-97;break;}
+ }
+}
+void finishEditFrame(){
+ shiftY=0;
+ int bottom=0;
+ for(HWND child=GetWindow(pane,GW_CHILD);child;child=GetWindow(child,GW_HWNDNEXT)){
+   RECT r{};GetWindowRect(child,&r);MapWindowPoints(nullptr,pane,(POINT*)&r,2);
+   bottom=max(bottom,int(r.bottom));
+ }
+ int y=0;
+ for(int k:steps){
+   if(k==Basics||k==Review||(hideUnused&&!uses(draft,k)&&page!=k))continue;
+   if(anchor==k)offset=px(y)-anchorTop;
    control(300+k,L"BUTTON",title(k),8,y,656,rowHeight-3,WS_TABSTOP|BS_OWNERDRAW);
    y+=rowHeight;
-   if(k==page){
-     expanded=y-97;
-     y+=k==Steam?128:k==Sound?186:k==Bluetooth?244:k==Apps?290:331;
-   }
+   if(k==page)y=max(y,MulDiv(bottom,96,dpi)+10);
  }
  if(!y)label(L"No configured features. Uncheck Hide unused features to add one.",24,30,620,50);
  total=px(y);SCROLLINFO si{};si.cbSize=sizeof(si);si.fMask=SIF_RANGE|SIF_PAGE;
  si.nMax=max(0,total-1);si.nPage=px(viewHeight);SetScrollInfo(pane,SB_VERT,&si,TRUE);
- if(anchor)offset=px(focus);
- anchor=0;shiftY=expanded;
+ anchor=0;
+}
+bool editWheel(const MSG&msg){
+ if(!pane||!IsWindowEnabled(host)||msg.message!=WM_MOUSEWHEEL)return false;
+ HWND under=WindowFromPoint(msg.pt);
+ if(under!=host&&!IsChild(host,under))return false;
+ int delta=GET_WHEEL_DELTA_WPARAM(msg.wParam);
+ for(HWND child=under;child&&child!=pane&&child!=host;child=GetParent(child)){
+   wchar_t cls[48]{};GetClassNameW(child,cls,48);
+   if(!_wcsicmp(cls,L"ComboBox")&&SendMessageW(child,CB_GETDROPPEDSTATE,0,0))return false;
+   if(!_wcsicmp(cls,L"ListBox")||!_wcsicmp(cls,WC_LISTVIEW)){
+     SCROLLINFO si{};si.cbSize=sizeof(si);si.fMask=SIF_ALL;
+     if(GetScrollInfo(child,SB_VERT,&si)&&scrollInside(delta,si.nPos,si.nMin,si.nMax,si.nPage)){
+       SendMessageW(child,WM_MOUSEWHEEL,msg.wParam,msg.lParam);return true;
+     }
+   }
+ }
+ scrollEdit(offset-MulDiv(delta,px(72),WHEEL_DELTA));return true;
 }
 void revealFocus(){
  HWND f=GetFocus();

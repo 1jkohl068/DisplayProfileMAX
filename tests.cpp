@@ -1,4 +1,5 @@
 #include "actions.h"
+#include "edit_scroll.h"
 #include "import_preview.h"
 #include "profiles.h"
 #include "app_rules.h"
@@ -131,6 +132,16 @@ void beta92(){
   assert(!selectUpdate("["+beta,{0,9,2},r));
 }
 int main() {
+  // Expanded headers stay in place, including when another row collapses.
+  assert(editOffset(245-147,850,378)==98);
+  assert(editOffset(98-147,650,378)==0);
+  assert(editOffset(245,500,378)==122);
+  assert(editOffset(110,300,378)==0);
+  assert(!scrollInside(-120,0,0,3,4));
+  assert(scrollInside(-120,0,0,8,4));
+  assert(!scrollInside(-120,5,0,8,4));
+  assert(scrollInside(120,5,0,8,4));
+  assert(!scrollInside(120,0,0,8,4));
   beta92();
   beta9();
   bindingTests::check();
@@ -359,5 +370,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "Beta 0.9.2 automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "Beta 0.9.3 automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

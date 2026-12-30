@@ -533,6 +533,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR cmd, int) {
   }
   if (!CreateMutexW(nullptr, TRUE, L"Local\\DisplayProfileMAXCore2") ||
       GetLastError() == ERROR_ALREADY_EXISTS) {
+    if(!sameCopy(trayWindow(),core))return 1;
     if(deck>=0&&trayWindow())PostMessageW(trayWindow(),deckMsg,deck,0);
     else if (!boot && trayWindow())
       PostMessageW(trayWindow(), WM_APP + 1, 0, WM_LBUTTONUP);

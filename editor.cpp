@@ -120,7 +120,7 @@ void render() {
   HWND first = nullptr;
   if (!page) {
     label(L"Profiles", 30, 22, 160, 44, 1);
-    label(L"Beta 0.9.2", 163, 36, 110);
+    label(L"Beta 0.9.3", 163, 36, 110);
     button(82,L"Choose features...",321,24,178);
     button(10, L"Create new profile", 513, 24, 177);
     first = control(12, L"LISTBOX", L"", 30, 88, 242, 306,
@@ -139,10 +139,15 @@ void render() {
     button(80,L"Shortcut Manager",30,405,200);
     label(L"Manage profile and recovery shortcuts",250,414,425);
     label(hasWarning ? L"Some actions failed. See the tray menu for details."
-                     : showingReset ? L"Startup settings restored. Saved profiles are unchanged."
+                     : showingReset ? L"Previous settings restored. Saved profiles are unchanged."
                      : L"Double-click a profile to apply it.",
-          30, 467, 650, 24, 0, 71);
-    control(93,WC_LINK,L"<a>Report bugs/request features</a>",430,502,263,28,WS_TABSTOP);
+          30, 449, 660, 23, 0, 71);
+    int resetKey=readSystemKeys()[0];
+    S hint=resetKey&&SendMessageW(trayWindow(),boundMsg,resetKey,0)
+      ? L"Use "+shortcut(resetKey)+L" to reset everything to default in case of a mistake."
+      : L"Reset shortcut unavailable. Use Reset all functions in the tray menu.";
+    label(hint,30,474,660,42,0,97);
+    control(93,WC_LINK,L"<a>Report bugs/request features</a>",430,516,263,26,WS_TABSTOP);
   } else {
     if(indexEdit>=0)editFrame();
     else{
@@ -239,7 +244,7 @@ void render() {
             36, 371, 635, 55);
     }
   }
-  if(pane){int target=offset;offset=0;scrollEdit(target);first=page==Basics?GetDlgItem(host,30):GetDlgItem(pane,300+page);}
+  if(pane){finishEditFrame();int target=offset;offset=0;scrollEdit(target);first=page==Basics?GetDlgItem(host,30):GetDlgItem(pane,300+page);}
   for(int i=0;i<3;i++)EnableMenuItem(GetMenu(host),i,MF_BYPOSITION|(page?MF_GRAYED:MF_ENABLED));
   DrawMenuBar(host);
   SendMessageW(host, WM_SETREDRAW, TRUE, 0);
@@ -385,7 +390,7 @@ void backupSettings(bool saving){
  Backup b;
  auto data=readText(path);
  if(!parseBackup(data,b)){info(L"Invalid backup or conflicting shortcuts.",host);return;}
- if(!ask(host,L"Replace all profiles, shortcuts, options and sign-in settings with "+to_wstring(b.profiles.size())+
+ if(!ask(host,S(portable?L"Replace portable profiles, shortcuts and options (sign-in ignored) with ":L"Replace all profiles, shortcuts, options and sign-in settings with ")+to_wstring(b.profiles.size())+
    L" backed-up profiles?\n\nOnly restore your own trusted backups. They can run programs and scripts automatically, open websites and close apps. Make a backup first to keep current settings."))return;
  auto temp=settings+L".restore";
  bool ok=putText(temp,data)&&SendMessageW(trayWindow(),backupMsg,0,0)==1;
@@ -405,7 +410,7 @@ void command(int id, int code) {
     if(updater::running&&id!=12)return;
     if(id==89){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);return;}
     if(id==82){chooseFeatures();return;}
-    if(id==85){info(L"DisplayProfile MAX Beta 0.9.2\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX Beta 0.9.3\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if(id==80&&!updater::running){
       manageKeys();
@@ -456,7 +461,7 @@ void command(int id, int code) {
       v.erase(v.begin() + selected);
       commit(v, 0);
     }
-    if (id == 17) {
+    if (id == 17&&!portable) {
       bool on=!startup();
       if (on && !profiles[0].empty() &&
           !ask(host, L"Apply " + profiles[0].name +
@@ -565,7 +570,7 @@ void command(int id, int code) {
     draft.steam = send(45, CB_GETCURSEL);
   if(jump){
     if(id==94){hideUnused=checked(94);offset=0;page=Basics;}
-    else{anchor=id-300;page=page==anchor?int(Basics):anchor;}
+    else{rememberHeader(id-300);page=page==anchor?int(Basics):anchor;}
     render();return;
   }
   if (pane||(page == 5 && id == 22)) {
@@ -655,11 +660,12 @@ void draw(DRAWITEMSTRUCT &d) {
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if(m==restoredMsg){
     KillTimer(host,95);
-    if(a)showingReset=true;
+    showingReset=SendMessageW(trayWindow(),resultMsg,0,0)!=0;
+    if(b>=0&&b<int(profiles.size()))active=int(b);
     hasWarning=!a;
     if(!page) {
       InvalidateRect(GetDlgItem(host,12),nullptr,TRUE);
-      SetDlgItemTextW(host,71,a?L"Startup settings restored. Saved profiles are unchanged.":
+      SetDlgItemTextW(host,71,a?L"Previous settings restored. Saved profiles are unchanged.":
                               L"Some settings could not be restored. See tray warnings.");
     }
     return 0;
@@ -712,7 +718,10 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     details();
     if (!result->message.empty())
       info(result->message, w);
-    else if (result->path.empty()) {
+    else if(portable){
+      if(ask(w,L"DisplayProfile MAX "+updater::wide(result->release.tag)+L" is available. Open GitHub to download the portable ZIP? Exit the tray app and replace the two programs. Keep your Data folder."))
+        launch(L"https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/"+updater::wide(result->release.tag));
+    }else if (result->path.empty()) {
       if (ask(w, L"DisplayProfile MAX " + updater::wide(result->release.tag) +
                      L" is available. Download and verify the installer from "
                      L"GitHub? DisplayProfile MAX will close and setup will open. Your "
@@ -739,7 +748,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if (m == WM_CTLCOLORSTATIC || m == WM_CTLCOLORBTN) {
     auto dc = (HDC)a;
     SetBkColor(dc, paper);
-    SetTextColor(dc, GetDlgCtrlID((HWND)b) == 71 ? muted : ink);
+    SetTextColor(dc, (GetDlgCtrlID((HWND)b)==71||GetDlgCtrlID((HWND)b)==97) ? muted : ink);
     return (LRESULT)bg;
   }
   if(m==WM_NOTIFY&&a==93){
@@ -788,6 +797,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
       GetLastError() == ERROR_ALREADY_EXISTS) {
     HWND other=nullptr;
     for (int n=0;n<100 && !(other=editorWindow());++n) Sleep(50);
+    if(!sameCopy(other,ui))return 1;
     if (other) focusWindow(other);
     if (!incoming.empty()) {
       COPYDATASTRUCT c{profileToken,DWORD((incoming.size()+1)*sizeof(wchar_t)),incoming.data()};
@@ -808,10 +818,11 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
     info(L"Cannot start DisplayProfile MAX. Run setup again.");
     return 1;
   }
+  if(!sameCopy(trayWindow(),core))return 1;
   INITCOMMONCONTROLSEX controls{sizeof(controls), ICC_LINK_CLASS|ICC_LISTVIEW_CLASSES|ICC_DATE_CLASSES};
   InitCommonControlsEx(&controls);
   // Remove a prior downloaded setup once it has exited.
-  DeleteFileW((dir + L"\\DisplayProfileMAXUpdate.exe").c_str());
+  if(!portable)DeleteFileW((dir + L"\\DisplayProfileMAXUpdate.exe").c_str());
   profiles = readProfiles();
   int n = SendMessageW(trayWindow(), statusMsg, 0, 0) - 1;
   showingReset=SendMessageW(trayWindow(),resultMsg,0,0)!=0;
@@ -838,7 +849,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(720), px(548)};
   AdjustWindowRect(&r, style, TRUE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, L"DisplayProfile MAX Beta 0.9.2", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.3 - Portable":L"DisplayProfile MAX Beta 0.9.3", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);
@@ -852,13 +863,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   queueImport(incoming);
   MSG msg;
   while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-    if(pane&&IsWindowEnabled(host)&&msg.message==WM_MOUSEWHEEL&&IsChild(host,msg.hwnd)){
-      wchar_t cls[48]{};GetClassNameW(msg.hwnd,cls,48);
-      if(wcscmp(cls,L"ListBox")&&wcscmp(cls,WC_LISTVIEW)&&
-          (wcscmp(cls,L"ComboBox")||!SendMessageW(msg.hwnd,CB_GETDROPPEDSTATE,0,0))){
-        scrollEdit(offset-GET_WHEEL_DELTA_WPARAM(msg.wParam)*px(72)/120);continue;
-      }
-    }
+    if(editWheel(msg))continue;
     if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN && page &&
         GetFocus() == GetDlgItem(host, 30)) {
       command(22, 0);

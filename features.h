@@ -126,11 +126,11 @@ void chooseFeatures(){
 }
 void menus(){
   HMENU bar=CreateMenu(),file=CreatePopupMenu(),edit=CreatePopupMenu();
-  AppendMenuW(file,MF_STRING|(startup()?MF_CHECKED:0),17,L"Start at sign-in");
+  if(!portable)AppendMenuW(file,MF_STRING|(startup()?MF_CHECKED:0),17,L"Start at sign-in");
   AppendMenuW(file,MF_STRING,19,L"Check for updates");
   AppendMenuW(file,MF_STRING,85,L"About DisplayProfile MAX");
   AppendMenuW(file,MF_SEPARATOR,0,nullptr);
-  AppendMenuW(file,MF_STRING,18,L"Reset all profiles...");
+  AppendMenuW(file,MF_STRING,18,L"Delete all profiles...");
   AppendMenuW(file,MF_STRING,86,L"Close editor");
   AppendMenuW(edit,MF_STRING,90,L"Duplicate profile...");
   AppendMenuW(edit,MF_STRING,91,L"Back up settings...");

@@ -199,7 +199,7 @@ bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
 }
 void finishSwitch(){
  busy=false;
- if(resetPending){factoryReset();return;}
+ if(resetPending){resetPending=false;factoryReset();return;}
  last=warning;notify(last);
  if(auto w=editorWindow())PostMessageW(w,statusMsg,active,!last.empty());
 }
@@ -220,7 +220,9 @@ void undoSwitch(){
  if(active<0)active=0;
  restored=snap->wasRestored;previous=-1;
  ignoreAppEdgesUntil=GetTickCount64()+5000;
- finishSwitch();
+ resetPending=false;busy=false;
+ last=warning;notify(last);
+ if(auto w=editorWindow())PostMessageW(w,restoredMsg,last.empty(),active);
 }
 void activate(int i){
  if(busy||i<0||i>=int(profiles.size())||!validChains(profiles))return;
@@ -233,6 +235,13 @@ void activate(int i){
  int minutes=0;
  bool ok=runProfile(i,preferences(),*before,minutes);
  before->exchange();baseline.exchange();before->mergeChanges();
+ // Cancelling the initial layout prompt or a delay before any action
+ // already leaves the system as it was. Never undo the preceding switch.
+ if(resetPending&&!before->display&&!before->started){
+   resetPending=false;busy=false;last=warning;notify(last);
+   if(auto w=editorWindow())PostMessageW(w,restoredMsg,last.empty(),active);
+   return;
+ }
  if(ok||before->display||before->started){
    forgetSwitch();undo=move(before);
    if(ok){

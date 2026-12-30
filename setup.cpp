@@ -197,7 +197,7 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int) {
     LocalFree(args);return ok?0:1;
   }
   if (args) LocalFree(args);
-  if (!init(h)) return 1;
+  if (!init(h,true)) return 1;
   wchar_t path[MAX_PATH];
   if (FAILED(SHGetFolderPathW(nullptr,CSIDL_PROGRAM_FILES,nullptr,0,path))) return 1;
   installed=reg(HKEY_CURRENT_USER,appKey,L"InstallDir");
