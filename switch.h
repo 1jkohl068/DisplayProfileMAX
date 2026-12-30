@@ -2,7 +2,9 @@
 #include <memory>
 // Borrow the existing capture and recovery routines for one switch. Keep
 // session baselines independent and merge only the record of touched settings.
+vector<Screen> homeScreens;
 struct Snapshot {
+ vector<Screen> home;
  Layout layout;
  States modes;
  bool started=false,display=false,wasApplied=false,wasRestored=false;
@@ -145,7 +147,8 @@ bool passes(const Option&o){
  return GetSystemPowerStatus(&power)&&power.ACLineStatus==(n==4?1:0);
 }
 bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
- auto&p=profiles[i];
+ // The empty Default only reverses layouts changed by this tray session.
+ auto p=withDefaultScreens(profiles[i],i,homeScreens);
  bool handledSteam=false;
  auto steamStep=[&](){
    int action=steamAction(lastSteam,p.steam,prefs.steam);
@@ -160,7 +163,18 @@ bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
    if(a.kind!=Displays)before.started=true;
    Profile one;
    switch(a.kind){
-    case Displays:if(!displays(p))return false;before.display=true;break;
+    case Displays:{
+      if(!displays(p))return false;
+      if(i==0)homeScreens.clear();
+      else if(homeScreens.empty()){
+        for(auto&[id,d]:before.modes){
+          auto pos=d.desktop.position;
+          homeScreens.push_back({id,L"",int(d.source),pos.x,pos.y,int(d.desktop.width),
+            int(d.desktop.height),int(d.rotation),d.rate.Numerator,d.rate.Denominator});
+        }
+      }
+      before.display=true;break;
+    }
     case Bluetooth:changedBluetooth.insert(p.bt);if(!connectDevice(p.bt))warn(L"Could not reconnect "+p.btName);break;
     case Sound:changedAudio[0]=true;audio(p.audio);break;
     case Apps:one.rules.push_back(p.rules[a.index]);apps(one);break;
@@ -197,7 +211,7 @@ void undoSwitch(){
  snap->exchange();
  if(snap->display){
    swap(initial,snap->layout);swap(initialModes,snap->modes);
-   if(!restoreStartup())warn(last);
+   if(!restoreStartup())warn(last);else homeScreens=snap->home;
    swap(initial,snap->layout);swap(initialModes,snap->modes);
  }
  restoreFunctions();snap->exchange();
@@ -212,7 +226,7 @@ void activate(int i){
  if(busy||i<0||i>=int(profiles.size())||!validChains(profiles))return;
  busy=true;warning.clear();
  auto before=make_unique<Snapshot>();
- before->layout=current();before->modes=observe(before->layout);
+ before->home=homeScreens;before->layout=current();before->modes=observe(before->layout);
  before->name=profiles[active].name;before->wasApplied=applied;before->wasRestored=restored;before->steam=lastSteam;
  Snapshot baseline;baseline.exchange();
  captureFunctions(false);

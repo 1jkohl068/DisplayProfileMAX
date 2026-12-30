@@ -78,23 +78,42 @@ bool stream(const Option&o){
  }
  warn(L"Could not verify the foreground browser. Use F11 for fullscreen.");return false;
 }
+#include "wall_library.h"
+// Resolve the saved target after profile display changes. Never reuse a
+// Windows display suffix as a zero-based Wallpaper Engine monitor index.
+BOOL CALLBACK listScreens(HMONITOR h,HDC,LPRECT,LPARAM data){
+ MONITORINFOEXW info{};info.cbSize=sizeof(info);
+ if(GetMonitorInfoW(h,&info))((vector<S>*)data)->push_back(info.szDevice);
+ return TRUE;
+}
+int monitorIndex(const S&id){
+ vector<S> screens;
+ if(!EnumDisplayMonitors(nullptr,nullptr,listScreens,(LPARAM)&screens))return -1;
+ for(auto&p:current().paths)if(identity(p)==id){
+   DISPLAYCONFIG_SOURCE_DEVICE_NAME source{};
+   source.header={DISPLAYCONFIG_DEVICE_INFO_GET_SOURCE_NAME,sizeof(source),p.sourceInfo.adapterId,p.sourceInfo.id};
+   if(DisplayConfigGetDeviceInfo(&source.header))return -1;
+   for(int i=0;i<int(screens.size());i++)if(matchApp(screens[i],source.viewGdiDeviceName))return i;
+ }
+ return -1;
+}
 bool wallpaper(const Option&o,const Preferences&pref){
  if(!pref.wall)return true;
  auto engine=[](S path){return matchApp(leaf(path),L"wallpaper32.exe")||matchApp(leaf(path),L"wallpaper64.exe");};
  S path=pref.engine;bool running=false;
  for(auto&[pid,file]:processes().paths)if(engine(file)&&(path.empty()||matchApp(file,path))){path=file;running=true;break;}
- if(path.empty()){
-   auto base=reg(HKEY_CURRENT_USER,L"Software\\Valve\\Steam",L"SteamPath")+L"\\steamapps\\common\\wallpaper_engine\\";
-   replace(base.begin(),base.end(),L'/',L'\\');
-   for(auto name:{L"wallpaper64.exe",L"wallpaper32.exe"})if(exists(base+name)){path=base+name;break;}
- }
+ if(path.empty())path=walls::installed();
  if(!engine(path)||!exists(path)||o.data.find(L'"')!=S::npos)return false;
  auto wd=path.substr(0,path.find_last_of(L'\\'));
  if(!running&&(!launch(path,wd)||!waitAction(3000)))return false;
  static LPCWSTR commands[]={L"openWallpaper -file",L"openPlaylist -playlist",L"openProfile -profile",L"pause",L"play",L"stop",L"mute",L"unmute",L"nextWallpaper",L"closeWallpaper",L"hideIcons",L"showIcons"};
  int n=o.n[0];S args=S(L"-control ")+commands[n];
  if(n<3)args+=L" \""+o.target+L"\"";
- if(!n&&!o.data.empty())args+=L" -preset \""+o.data+L"\"";
+ if(!n&&!o.n[2]&&!o.data.empty())args+=L" -preset \""+o.data+L"\"";
+ if(o.n[2]){
+   int index=monitorIndex(o.data);if(index<0){warn(L"The selected wallpaper display is unavailable.");return false;}
+   args+=L" -monitor "+to_wstring(index);
+ }
  if(o.n[1]&&(n<=1||n==8||n==9))args+=L" -monitor "+to_wstring(o.n[1]-1);
  ranWall=true;
  return (INT_PTR)ShellExecuteW(nullptr,L"open",path.c_str(),args.c_str(),wd.c_str(),SW_SHOWNORMAL)>32;

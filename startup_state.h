@@ -29,6 +29,7 @@ bool steamRunning(){
 bool bigPicture(){
   HWND w=nullptr;
   while((w=FindWindowExW(nullptr,w,nullptr,L"Steam Big Picture Mode"))){
+    if(!IsWindowVisible(w))continue;
     DWORD pid;GetWindowThreadProcessId(w,&pid);
     HANDLE h=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,FALSE,pid);
     if(!h)continue;
@@ -38,7 +39,8 @@ bool bigPicture(){
   return false;
 }
 bool requestSteam(int action){
-  if((action==4||action==2)&&!steamRunning())return true;
+  if(action==2&&!bigPicture())return true;
+  if(action==4&&!steamRunning())return true;
   static const wchar_t *commands[]={L"",L"steam://open/bigpicture",L"steam://close/bigpicture",
     L"steam://open/main",L"steam://exit"};
   if(action<1||action>4||!launch(commands[action]))return false;

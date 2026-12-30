@@ -14,7 +14,7 @@ struct Handle {
   }
 };
 DWORD fetch(LPCWSTR server, const S &path, string &body, size_t limit) {
-  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.9.0", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.9.2", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                        nullptr, nullptr, 0)};
   if (!s.h)
     return 0;
@@ -82,20 +82,15 @@ void work(HWND w, releases::Release release) {
   auto result = make_unique<Result>();
   string data;
   if (release.tag.empty()) {
-    DWORD status =
-        fetch(L"api.github.com", L"/repos/1jkohl068/DisplayProfileMAX/releases/latest",
-              data, 2000000);
-    releases::Version latest{}, installed{};
-    if (status == 404)
-      result->message =
-          L"No stable release was found on GitHub. Installed version Beta 0.9.0.";
-    else if (status != 200 || !releases::metadata(data, release) ||
-             !releases::parseVersion(release.tag, latest) ||
-             !releases::parseVersion(releases::currentVersion, installed))
-      result->message = L"Could not check GitHub releases. Check your "
-                        L"connection or try again later.";
-    else if (latest <= installed)
-      result->message = L"DisplayProfile MAX Beta 0.9.0 is up to date.";
+    releases::Version installed{};
+    releases::parseVersion(releases::currentVersion,installed);
+    bool stable=installed[0]>=1;
+    S url=L"/repos/1jkohl068/DisplayProfileMAX/releases";
+    DWORD status=fetch(L"api.github.com",url+(stable?L"/latest":L"?per_page=30"),data,4000000);
+    if(status!=200||!releases::selectUpdate(stable?"["+data+"]":data,installed,release))
+      result->message=L"Could not check GitHub releases. Check your connection or try again later.";
+    else if(release.tag.empty())
+      result->message=L"DisplayProfile MAX "+wide(releases::currentVersion)+L" is up to date.";
     else if (release.digest.empty())
       result->message = L"The new release has no verifiable "
                         L"DisplayProfileMAXSetup.exe. No update was installed.";

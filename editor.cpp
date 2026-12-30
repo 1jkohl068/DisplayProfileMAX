@@ -13,10 +13,13 @@ int px(int x) { return MulDiv(x, dpi, 96); }
 constexpr COLORREF ink = RGB(27, 38, 45), muted = RGB(85, 102, 112),
                    teal = RGB(0, 103, 91), paper = RGB(248, 250, 250);
 HBRUSH bg = CreateSolidBrush(paper);
+HWND pane=nullptr;
+int shiftY=0;
+HWND parentFor(int id){return pane&&id!=30&&id!=31&&id!=94?pane:host;}
 HWND control(int id, LPCWSTR type, S s, int x, int y, int width, int height,
              DWORD style = 0, int font = 0) {
   HWND w = CreateWindowExW(0, type, s.c_str(), WS_CHILD | WS_VISIBLE | style,
-                           px(x), px(y), px(width), px(height), host,
+                           px(x), px(y+shiftY), px(width), px(height), pane?pane:host,
                            (HMENU)(INT_PTR)id, app, nullptr);
   SendMessageW(w, WM_SETFONT, (WPARAM)fonts[font], TRUE);
   return w;
@@ -30,7 +33,7 @@ void button(int id, S text, int x, int y, int width) {
   control(id, L"BUTTON", text, x, y, width, 36, BS_OWNERDRAW | WS_TABSTOP, 2);
 }
 LRESULT send(int id, UINT msg, WPARAM a = 0, LPARAM b = 0) {
-  return SendDlgItemMessageW(host, id, msg, a, b);
+  return SendDlgItemMessageW(parentFor(id), id, msg, a, b);
 }
 void combo(int id, int x, int y, int width, Devices &items, S current,
            S missing = L"") {
@@ -49,7 +52,7 @@ void combo(int id, int x, int y, int width, Devices &items, S current,
 }
 S keys = L" 1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 S steam[] = {L"Leave unchanged", L"Open Big Picture", L"Exit Big Picture", L"Open Steam", L"Close Steam"};
-S action[] = {L"", L"Open", L"Close", L"Force exit"};
+S action[] = {L"", L"Open", L"Close", L"Force exit",L"Open and bring forward"};
 #include "shortcut_manager.h"
 bool showingReset=false;
 #include "picker.h"
@@ -66,7 +69,8 @@ S layout(const Profile &p) {
 }
 S summary(const Profile &p, bool full = false) {
   S s = shortcut(p.key) + L"\r\n\r\n";
-  if (p.empty())
+  if(!profiles.empty()&& &p==&profiles.front()&&p.screens.empty()&&!uses(p,ModeOverride))s+=L"Return to the original screens after a profile changes them.\r\n";
+  if (p.empty()&&(profiles.empty()|| &p!=&profiles.front()))
     return s + L"No system changes.\r\n\r\nSwitching here leaves your current "
                L"settings in place.";
   if (!p.screens.empty()) {
@@ -98,16 +102,25 @@ void details() {
   SetDlgItemTextW(host, 88, summary(p).c_str());
   EnableWindow(GetDlgItem(host, 16), selected != 0 && !updater::running);
 }
+int appRow=0;
+void syncForeground(){
+ int i=send(44,LB_GETCURSEL);
+ int a=i>=0&&i<int(draft.rules.size())?draft.rules[i].action:0;
+ EnableWindow(GetDlgItem(parentFor(46),46),a==1||a==4);
+ send(46,BM_SETCHECK,a==4?BST_CHECKED:BST_UNCHECKED);
+}
+#include "accordion.h"
 void render() {
   KillTimer(host,95);
   building = true;
   SendMessageW(host, WM_SETREDRAW, FALSE, 0);
+  pane=nullptr;shiftY=0;
   while (HWND w = GetWindow(host, GW_CHILD))
     DestroyWindow(w);
   HWND first = nullptr;
   if (!page) {
     label(L"Profiles", 30, 22, 160, 44, 1);
-    label(L"Beta 0.9.0", 163, 36, 110);
+    label(L"Beta 0.9.2", 163, 36, 110);
     button(82,L"Choose features...",321,24,178);
     button(10, L"Create new profile", 513, 24, 177);
     first = control(12, L"LISTBOX", L"", 30, 88, 242, 306,
@@ -131,6 +144,8 @@ void render() {
           30, 467, 650, 24, 0, 71);
     control(93,WC_LINK,L"<a>Report bugs/request features</a>",430,502,263,28,WS_TABSTOP);
   } else {
+    if(indexEdit>=0)editFrame();
+    else{
     int step=int(find(steps.begin(),steps.end(),page)-steps.begin())+1;
     label((indexEdit == 0  ? S(L"EDIT DEFAULT")
            : indexEdit < 0 ? S(L"NEW PROFILE")
@@ -163,6 +178,7 @@ void render() {
                   L"settings alone.",
             36, 334, 636, 70);
     }
+    }
     if (page == 2)
       showDisplays();
     if (page == 3) {
@@ -189,8 +205,7 @@ void render() {
       button(38, L"Refresh devices", 36, 230, 162);
     }
     if (page == 4) {
-      label(L"Choose a running app or browse for an .exe. Open skips running "
-            L"apps.",
+      label(L"Select an Open action below to change its foreground behavior.",
             36, 111, 615);
       button(40, L"Open app", 36, 146, 134);
       button(41, L"Close app", 182, 146, 134);
@@ -198,12 +213,14 @@ void render() {
       button(43, L"Remove", 536, 146, 138);
       first =
           control(44, L"LISTBOX", L"", 36, 199, 638, 126,
-                  LBS_NOINTEGRALHEIGHT | WS_TABSTOP | WS_VSCROLL | WS_HSCROLL);
+                  LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_TABSTOP | WS_VSCROLL | WS_HSCROLL);
       for (auto &r : draft.rules)
         send(44, LB_ADDSTRING, 0,
              (LPARAM)(action[r.action] + L"    " + r.file).c_str());
       send(44, LB_SETHORIZONTALEXTENT, px(1600));
-      send(44, LB_SETCURSEL, 0);
+      send(44,LB_SETCURSEL,min(appRow,max(0,int(draft.rules.size())-1)));
+      check(46,L"Bring this app to the foreground if already running",342,false);
+      syncForeground();
     }
     if(page==Streaming||page==Condition||page==Delay||page==Wallpaper)wizard9();else if(page>=Trigger)extraStep();
     if(page==Steam){
@@ -222,6 +239,7 @@ void render() {
             36, 371, 635, 55);
     }
   }
+  if(pane){int target=offset;offset=0;scrollEdit(target);first=page==Basics?GetDlgItem(host,30):GetDlgItem(pane,300+page);}
   for(int i=0;i<3;i++)EnableMenuItem(GetMenu(host),i,MF_BYPOSITION|(page?MF_GRAYED:MF_ENABLED));
   DrawMenuBar(host);
   SendMessageW(host, WM_SETREDRAW, TRUE, 0);
@@ -290,6 +308,10 @@ bool hasEdits(){
 void applySelected() {
   KillTimer(host,95);
   HWND tray = trayWindow();
+  if(tray){
+    DWORD pid=0;GetWindowThreadProcessId(tray,&pid);
+    if(pid)AllowSetForegroundWindow(pid);
+  }
   if (tray && PostMessageW(tray, applyMsg, selected, 0))
     SetDlgItemTextW(host, 71, L"Applying profile...");
   else
@@ -383,7 +405,7 @@ void command(int id, int code) {
     if(updater::running&&id!=12)return;
     if(id==89){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);return;}
     if(id==82){chooseFeatures();return;}
-    if(id==85){info(L"DisplayProfile MAX Beta 0.9.0\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX Beta 0.9.2\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if(id==80&&!updater::running){
       manageKeys();
@@ -419,7 +441,7 @@ void command(int id, int code) {
       if (indexEdit < 0)
         draft.name.clear();
       if(id==90)draft=duplicateProfile(profiles,selected);
-      beginBuilder();
+      appRow=offset=anchor=0;hideUnused=false;beginBuilder();
       render();
     }
     if (id == 13) applySelected();
@@ -451,6 +473,10 @@ void command(int id, int code) {
       commit({Profile{}}, 0);
     return;
   }
+  if(pane&&id==30&&code==EN_CHANGE){draft.name=textOf(30);return;}
+  if(pane&&id==31&&code==CBN_SELCHANGE){
+    int i=send(31,CB_GETCURSEL);draft.key=i>=0&&i<int(keys.size())?(i?keys[i]:0):original.key;return;
+  }
   if(id>=120&&id<=147){command9(id,code);return;}
   if(page>=Trigger&&id>=103&&id<=107){editExtra(id);return;}
   if (id == 20) {
@@ -472,6 +498,15 @@ void command(int id, int code) {
     collectDevices();
     render();
   }
+  if(page==Apps&&(id==44||id==46)){
+    appRow=send(44,LB_GETCURSEL);
+    if(id==44)syncForeground();
+    else if(appRow>=0&&appRow<int(draft.rules.size())){
+      auto&r=draft.rules[appRow];if(r.action==1||r.action==4)r.action=checked(46)?4:1;
+      render();
+    }
+    return;
+  }
   if (id >= 40 && id <= 43) {
     if (id == 43) {
       int i = send(44, LB_GETCURSEL);
@@ -491,14 +526,15 @@ void command(int id, int code) {
                           return !_wcsicmp(path.c_str(), r.file.c_str());
                         }),
               v.end());
-      v.push_back({path, id - 39});
+      v.push_back({path, id - 39});appRow=int(v.size())-1;
     }
     render();
   }
-  if (id != 21 && id != 22)
-    return;
-  if(!collect9(id==22))return;
-  if (page == 1) {
+  bool jump=pane&&(id==94||(id>300&&id<300+EndFeature));
+  if(!jump&&id!=21&&id!=22&&!(pane&&id==23))return;
+  bool forward=pane||id==22;
+  if(!collect9(forward))return;
+  if (!jump&&(page==1||pane)) {
     wchar_t name[41]{};
     GetDlgItemTextW(host, 30, name, 41);
     draft.name = name;
@@ -522,12 +558,17 @@ void command(int id, int code) {
         return;
       }
   }
-  if (page == 2 && !collectDisplays(id == 22) && id == 22)
+  if (page == 2 && !collectDisplays(forward) && forward)
     return;
   if(page==Bluetooth||page==Sound)collectDevices();
   if (page == Steam)
     draft.steam = send(45, CB_GETCURSEL);
-  if (page == 5 && id == 22) {
+  if(jump){
+    if(id==94){hideUnused=checked(94);offset=0;page=Basics;}
+    else{anchor=id-300;page=page==anchor?int(Basics):anchor;}
+    render();return;
+  }
+  if (pane||(page == 5 && id == 22)) {
     if (indexEdit == 0 &&
         !ask(host, L"Save your default profile? If startup is enabled, these "
                    L"actions will run every time you sign in."))
@@ -539,7 +580,7 @@ void command(int id, int code) {
     else
       v[indexEdit] = draft;
     if(indexEdit>=0)renameChains(v,profiles[indexEdit].name,draft.name);
-    bool applyNow = send(78, BM_GETCHECK) == BST_CHECKED;
+    bool applyNow=pane?id==23:send(78,BM_GETCHECK)==BST_CHECKED;
     if (commit(v, indexEdit < 0 ? (int)v.size() - 1 : indexEdit) && applyNow)
       applySelected();
     return;
@@ -565,7 +606,28 @@ void draw(DRAWITEMSTRUCT &d) {
     DrawTextW(dc, s.c_str(), -1, &box,
               flags | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
   };
-  if (list && d.itemID < profiles.size()) {
+  if(d.CtlID>300&&d.CtlID<300+EndFeature){
+    int k=d.CtlID-300;
+    SetDCBrushColor(dc,k==page||down?RGB(218,238,234):RGB(255,255,255));
+    FillRect(dc,&r,(HBRUSH)GetStockObject(DC_BRUSH));
+    auto box=r;box.left=px(12);
+    line(k==page?L"\u25be":L"\u25b8",2,teal,box,DT_VCENTER);
+    box.left=px(34);box.right=px(343);
+    line(title(k),2,ink,box,DT_VCENTER);
+    box.left=px(350);box.right=r.right-px(28);
+    Profile saved;
+    bool preview=!building&&page==k&&(k==Sound||k==Bluetooth||k==Steam||k==Streaming||k==Displays);
+    if(preview){
+      saved=draft;
+      if(k==Steam)draft.steam=max(0,int(send(45,CB_GETCURSEL)));
+      if(k==Streaming)collect9(false);
+      if(k==Displays)collectDisplays(false);
+      if(k==Sound||k==Bluetooth)collectDevices();
+    }
+    line(stepSummary(draft,k),0,muted,box,DT_VCENTER);
+    if(changedStep(k)){box.left=r.right-px(21);box.right=r.right;line(L"\u2022",3,teal,box,DT_VCENTER);}
+    if(preview)swap(saved,draft);
+  }else if (list && d.itemID < profiles.size()) {
     auto box = r;
     box.left += px(14);
     box.right -= px(8);
@@ -634,6 +696,9 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     else if (item->hdr.code == LVN_ITEMCHANGED &&
              ((item->uOldState ^ item->uNewState) & LVIS_SELECTED))
       syncDisplayRoles();
+  }
+  if(pane&&!building&&page!=Basics&&(m==WM_COMMAND||m==WM_NOTIFY)){
+    if(auto header=GetDlgItem(pane,300+page))InvalidateRect(header,nullptr,FALSE);
   }
   if (m == WM_COMMAND) {
     command(LOWORD(a), HIWORD(a));
@@ -773,7 +838,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(720), px(548)};
   AdjustWindowRect(&r, style, TRUE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, L"DisplayProfile MAX Beta 0.9.0", style,
+  host = CreateWindowW(wc.lpszClassName, L"DisplayProfile MAX Beta 0.9.2", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);
@@ -787,6 +852,13 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   queueImport(incoming);
   MSG msg;
   while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
+    if(pane&&IsWindowEnabled(host)&&msg.message==WM_MOUSEWHEEL&&IsChild(host,msg.hwnd)){
+      wchar_t cls[48]{};GetClassNameW(msg.hwnd,cls,48);
+      if(wcscmp(cls,L"ListBox")&&wcscmp(cls,WC_LISTVIEW)&&
+          (wcscmp(cls,L"ComboBox")||!SendMessageW(msg.hwnd,CB_GETDROPPEDSTATE,0,0))){
+        scrollEdit(offset-GET_WHEEL_DELTA_WPARAM(msg.wParam)*px(72)/120);continue;
+      }
+    }
     if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN && page &&
         GetFocus() == GetDlgItem(host, 30)) {
       command(22, 0);
@@ -795,7 +867,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
     if (!IsDialogMessageW(host, &msg)) {
       TranslateMessage(&msg);
       DispatchMessageW(&msg);
-    }
+    }else if(pane&&msg.message==WM_KEYDOWN&&msg.wParam==VK_TAB)revealFocus();
   }
   CoUninitialize();
   return 0;

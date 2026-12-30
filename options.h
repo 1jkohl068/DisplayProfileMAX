@@ -34,7 +34,7 @@ inline FeatureInfo featureInfo(int kind){
  {L"Temporary profiles",L"Restore the previous settings after a set number of minutes."},
  {L"Light and dark mode",L"Change the appearance of Windows and supported apps."},
  {L"Night light",L"Toggle the blue light filter using English Windows Settings."},
- {L"Wallpaper Engine",L"Load wallpapers, playlists and saved profiles or control playback."},
+ {L"Wallpaper Engine",L"Choose installed wallpapers by display, control playback or hide desktop icons."},
  {L"Display detection profile switching",L"Apply this profile when a particular monitor connects or disconnects."},
  {L"Profile chaining",L"Run other profiles after this one, in the order you add them."},
  {L"Conditional actions",L"Run an action only if an app, display or power condition matches."},
@@ -67,7 +67,7 @@ inline bool sensible(const Option &o){
     case Temporary:return a[0]>0&&a[0]<=1440;
     case ThemeMode:case NightMode:return a[0]==0||a[0]==1;
     case DisplayEvent:return !o.target.empty()&&(a[0]==0||a[0]==1);
-    case Wallpaper:return a[0]>=0&&a[0]<=11&&a[1]>=0&&a[1]<=16&&
+    case Wallpaper:return (a[2]==0||(a[2]==1&&!o.data.empty()&&!a[1]&&(a[0]==0||a[0]==9)))&&a[0]>=0&&a[0]<=11&&a[1]>=0&&a[1]<=16&&
       o.target.find(L'"')==S::npos&&(a[0]>2||!o.target.empty());
     case Chain:return !o.target.empty()&&o.target.size()<=40;
     case Delay:return !o.target.empty()&&a[0]>=0&&a[0]<=3600;
@@ -95,7 +95,7 @@ inline S describe(const Option&o){
     case NightMode:text+=a[0]?L"On":L"Off";break;
     case Delay:text+=L"  "+to_wstring(a[0])+L" s";break;
     case Condition:if(!o.data.empty())text+=L"  "+o.data;break;
-    case Wallpaper:text+=L"  "+o.target+(o.data.empty()?L"":L" / "+o.data);break;
+    case Wallpaper:if(!o.n[2])text+=L"  "+o.target+(o.data.empty()?L"":L" / "+o.data);break;
     case DisplayEvent:text+=a[0]?L" disconnected":L" connected";break;
     case Trigger:text+=a[0]?L" on exit":L" on launch";break;
     case Hdr:case Quiet:text+=a[0]?L" On":L" Off";break;

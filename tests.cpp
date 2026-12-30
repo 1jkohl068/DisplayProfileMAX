@@ -98,7 +98,40 @@ void beta9(){
  v[0].options.push_back({Chain,L"TV",L"",L"",{}});assert(!validChains(v));
  b.keys[3]='Q';assert(!parseBackup(backupText(b),tmp));
 }
+void beta92(){
+  Profile p;
+  vector<Screen> desk={{L"A",L"Desktop",0,0,0,1920,1080,1,60,1},
+                       {L"B",L"TV",1,1920,0,1920,1080,1,60,1}};
+  assert(withDefaultScreens(p,0,{}).empty());
+  assert(withDefaultScreens(p,0,desk).screens.size()==2);
+  assert(withDefaultScreens(p,1,desk).screens.empty());
+  p.screens={desk.front()};
+  assert(withDefaultScreens(p,0,desk).screens.size()==1);
+  p.rules={{L"C:\\Apps\\Steam.exe",4}};
+  p.options={{Wallpaper,L"C:\\Art\\project.json",L"Desktop",L"A",{0,0,1}},
+             {Wallpaper,L"C:\\Art\\project.json",L"TV",L"B",{0,0,1}}};
+  auto q=parse(serialize({p}));assert(q.size()==1&&q[0].rules[0].action==4);
+  assert(q[0].options[1].data==L"B"&&actionList(p)[2].id!=actionList(p)[3].id);
+  assert(previewImport(q[0]).find(L"bring forward")!=S::npos&&!uses(q[0],Wallpaper));
+  p.rules[0].action=5;assert(!valid({p}));
+  p.rules.clear();p.options[0].data.clear();assert(!valid({p}));
+  using namespace releases;
+  Release r;
+  string digest(64,'a');
+  string beta=R"({"prerelease":true,"tag_name":"v0.9.3-beta","assets":[{"name":"DisplayProfileMAXSetup.exe","digest":"sha256:)"+
+      digest+R"("}],"body":"} \" { \\ "})";
+  string stable=R"({"prerelease":false,"tag_name":"v1.0.0"})";
+  string draft=R"({"draft":true,"prerelease":true,"tag_name":"v0.9.9-beta"})";
+  string future=R"({"prerelease":true,"tag_name":"v1.2.0-beta"})";
+  assert(selectUpdate("["+draft+","+beta+"]",{0,9,2},r)&&r.tag=="v0.9.3-beta"&&r.digest==digest);
+  assert(selectUpdate("["+beta+","+stable+"]",{0,9,2},r)&&r.tag=="v1.0.0");
+  assert(selectUpdate("["+beta+","+future+"]",{1,0,0},r)&&r.tag.empty());
+  assert(selectUpdate("["+beta+"]",{0,9,3},r)&&r.tag.empty());
+  assert(selectUpdate("["+stable+"]",{0,9,3},r)&&r.tag=="v1.0.0");
+  assert(!selectUpdate("["+beta,{0,9,2},r));
+}
 int main() {
+  beta92();
   beta9();
   bindingTests::check();
   for(bool extended:{false,true}){
@@ -326,5 +359,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "Beta 0.9.0 automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "Beta 0.9.2 automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

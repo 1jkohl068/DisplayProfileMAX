@@ -26,7 +26,7 @@ S previewImport(Profile &p) {
     if (r.action==3) {
       r.action=2;
       s += L"Close (converted from Force exit)    ";
-    } else s += r.action==1 ? L"Open    " : L"Close    ";
+    } else s += r.action==4 ? L"Open and bring forward    " : r.action==1 ? L"Open    " : L"Close    ";
     s += r.file + L"\r\n";
   }
   for(auto&o:p.options){

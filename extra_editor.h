@@ -81,13 +81,13 @@ void extraStep(){
  if(!choices.empty())combo(101,36,204,278,choices,choices.size()==101?L"50":choices.front().first);
  label(L"Actions in this profile",36,258,270,25,2);
  button(103,add,333,245,200);button(104,L"Remove",546,245,129);
- EnableWindow(GetDlgItem(host,103),!needs||!targets.empty());
+ EnableWindow(GetDlgItem(parentFor(103),103),!needs||!targets.empty());
  control(105,L"LISTBOX",L"",36,288,640,126,LBS_NOINTEGRALHEIGHT|WS_TABSTOP|WS_VSCROLL|WS_HSCROLL);
  for(int i=0;i<(int)draft.options.size();i++)if(draft.options[i].kind==page){
    optionRows.push_back(i);send(105,LB_ADDSTRING,0,(LPARAM)describe(draft.options[i]).c_str());
  }
  send(105,LB_SETHORIZONTALEXTENT,px(2300));send(105,LB_SETCURSEL,optionRows.size()-1);
- EnableWindow(GetDlgItem(host,104),!optionRows.empty());
+ EnableWindow(GetDlgItem(parentFor(104),104),!optionRows.empty());
 }
 void editExtra(int id){
  if(id==106){launch(L"ms-settings:display");return;}
@@ -109,7 +109,7 @@ void editExtra(int id){
    o.n[0]=_wtoi(choices[i].first.c_str());if(page==Controller)o.label=choices[i].second;
  }
  if(page==ScreenTime||page==Temporary){
-   BOOL ok=FALSE;o.n[0]=GetDlgItemInt(host,108,&ok,FALSE);
+   BOOL ok=FALSE;o.n[0]=GetDlgItemInt(parentFor(108),108,&ok,FALSE);
    if(!ok||!sensible(o)){info(L"Enter a valid number of minutes (maximum 1440).",host);return;}
  }
  if(page==Trigger||page==Volume||page==WindowPos){

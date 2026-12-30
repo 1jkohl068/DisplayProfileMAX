@@ -17,6 +17,10 @@ inline int named(const Profiles&v,const S&name){
  for(size_t i=0;i<v.size();i++)if(v[i].name==name)return int(i);
  return -1;
 }
+inline Profile withDefaultScreens(Profile p,int index,const vector<Screen>&before){
+ if(index==0&&p.screens.empty()&&!uses(p,ModeOverride))p.screens=before;
+ return p;
+}
 inline int keyboardTarget(int requested,int active,bool applied,bool toggle){
  return toggle&&applied&&requested==active?0:requested;
 }
@@ -43,7 +47,7 @@ inline vector<Action> actionList(const Profile&p){
  if(!p.audio.empty())add(Sound,L"Switch to "+p.audioName);
  for(int i=0;i<int(p.rules.size());i++){
    auto&r=p.rules[i];
-   add(Apps,(r.action==1?L"Open ":r.action==2?L"Close ":L"Force exit ")+r.file.substr(r.file.find_last_of(L'\\')+1),r.file,i);
+   add(Apps,(r.action==4?L"Open and bring forward ":r.action==1?L"Open ":r.action==2?L"Close ":L"Force exit ")+r.file.substr(r.file.find_last_of(L'\\')+1),r.file,i);
  }
  if(p.steam)add(Steam,L"Steam and Big Picture");
  for(int group=0;group<3;group++)for(int i=0;i<int(p.options.size());i++){
@@ -51,7 +55,7 @@ inline vector<Action> actionList(const Profile&p){
    int k=o.kind;
    if(k==ModeOverride||k==Trigger||k==Controller||k==Schedule||k==Cycle||k==Deck||k==DisplayEvent||k==Delay||k==Condition)continue;
    if(group!=(k==Chain?2:k==Temporary?1:0))continue;
-   add(k,describe(o),k==Wallpaper?to_wstring(o.n[0])+L"/"+to_wstring(o.n[1]):k==Streaming?S():o.target,i);
+   add(k,describe(o),k==Wallpaper?to_wstring(o.n[0])+L"/"+(o.n[2]?o.data:to_wstring(o.n[1])):k==Streaming?S():o.target,i);
  }
  return out;
 }

@@ -67,7 +67,7 @@ bool valid(const Profiles &v) {
       transform(f.begin(), f.end(), f.begin(), ::towlower);
       if (!clean(f) || f.size() < 7 || f.substr(1, 2) != L":\\" ||
           f.substr(f.size() - 4) != L".exe" || f.find(L'"') != S::npos ||
-          r.action < 1 || r.action > 3 || !ids.insert(f).second)
+          r.action < 1 || r.action > 4 || !ids.insert(f).second)
         return false;
     }
   }

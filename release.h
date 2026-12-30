@@ -5,7 +5,7 @@
 #include <algorithm>
 namespace releases {
 using namespace std;
-constexpr char currentVersion[] = "0.9.0";
+constexpr char currentVersion[] = "0.9.2";
 using Version = array<int, 3>;
 bool parseVersion(string s, Version &v) {
   if (!s.empty() && s.front() == 'v')
@@ -29,6 +29,7 @@ bool parseVersion(string s, Version &v) {
 }
 struct Release {
   string tag, digest;
+  bool draft=false, beta=false;
 };
 // Read only direct string properties of each object. Escaped strings (release
 // notes, author text, etc.) are never interpreted as asset metadata.
@@ -97,6 +98,10 @@ bool metadata(const string &json, Release &out) {
       continue;
     ++i;
     skip(i);
+    if(stack.size()==1&&(key=="draft"||key=="prerelease")){
+      if(json.compare(i,4,"true")&&json.compare(i,5,"false"))return false;
+      (key=="draft"?out.draft:out.beta)=json[i]=='t';
+    }
     if (i >= json.size() || json[i] != '"' || stack.empty())
       continue;
     auto val = read(i);
@@ -109,6 +114,35 @@ bool metadata(const string &json, Release &out) {
       f.digest = val;
   }
   Version v{};
-  return stack.empty() && parseVersion(out.tag, v);
+  string tag=out.tag;
+  if(out.beta&&tag.size()>5&&tag.substr(tag.size()-5)=="-beta")tag.resize(tag.size()-5);
+  return stack.empty() && parseVersion(tag, v);
+}
+// Split only at top-level boundaries. Notes may contain JSON-looking text.
+inline bool selectUpdate(const string&json,Version installed,Release&best){
+ best={};
+ auto begin=json.find_first_not_of(" \r\t\n"),end=json.find_last_not_of(" \r\t\n");
+ if(begin==string::npos||json[begin]!='['||json[end]!=']')return false;
+ int depth=0;bool quote=false;size_t start=0;
+ Version highest=installed;
+ for(size_t i=begin+1;i<end;i++){
+   char c=json[i];
+   if(quote){if(c=='\\')++i;else if(c=='"')quote=false;continue;}
+   if(!depth&&c!='{'&&c!=','&&!isspace((unsigned char)c))return false;
+   if(c=='"'){quote=true;continue;}
+   if(c=='{'&&++depth==1)start=i;
+   if(c!='}'||--depth!=0)continue;
+   Release r;
+   if(!metadata(json.substr(start,i-start+1),r)||r.draft)continue;
+   string tag=r.tag;
+   if(r.beta){
+     if(installed[0]>=1||tag.size()<6||tag.substr(tag.size()-5)!="-beta")continue;
+     tag.resize(tag.size()-5);
+   }
+   Version v{};
+   if(!parseVersion(tag,v)||(r.beta&&v[0]>=1))continue;
+   if(v>highest||(v==highest&&best.beta&&!r.beta)){highest=v;best=r;}
+ }
+ return !quote&&!depth;
 }
 } // namespace releases

@@ -33,7 +33,15 @@ bool launchTracked(const S &file){
   launched[file]=x.hProcess;
   return true;
 }
-void openOnce(const S &file,bool recovering=false) {
+struct ForegroundRequest {set<DWORD> ids;HWND window=nullptr;};
+BOOL CALLBACK findAppWindow(HWND w,LPARAM param){
+  auto&req=*(ForegroundRequest*)param;
+  DWORD pid=0;GetWindowThreadProcessId(w,&pid);
+  if(!req.ids.count(pid)||!IsWindowVisible(w)||GetWindow(w,GW_OWNER)||
+     (GetWindowLongPtrW(w,GWL_EXSTYLE)&WS_EX_TOOLWINDOW)||!GetWindowTextLengthW(w))return TRUE;
+  req.window=w;return FALSE;
+}
+void openOnce(const S &file,bool recovering=false,bool foreground=false) {
   static appswitch::LaunchGuard guard;
   BY_HANDLE_FILE_INFORMATION target{};
   bool known = fileInfo(file, target);
@@ -53,7 +61,24 @@ void openOnce(const S &file,bool recovering=false) {
   // Scan immediately before each Open. An earlier rule can start another
   // application, and a background or tray process may have no windows.
   if(recovering)guard.recent.erase(file);
-  auto decision = guard.check(processes(), file, GetTickCount64(), same);
+  auto scan=processes();
+  auto decision = guard.check(scan, file, GetTickCount64(), same);
+  if(foreground&&decision==appswitch::Decision::Running){
+    if(matchApp(leaf(file),L"steam.exe")){
+      if(!launch(L"steam://open/main"))warn(L"Steam could not be brought forward.");
+      return;
+    }
+    ForegroundRequest req;
+    for(auto&[pid,path]:scan.paths)if(matchApp(path,file)||same(file,path))req.ids.insert(pid);
+    EnumWindows(findAppWindow,(LPARAM)&req);
+    if(auto w=req.window){
+      if(IsIconic(w))ShowWindowAsync(w,SW_RESTORE);
+      if(!SetForegroundWindow(w)&&GetForegroundWindow()!=w){
+        FlashWindow(w,TRUE);warn(L"Windows blocked focus for "+leaf(file));
+      }
+    }else warn(leaf(file)+L" is running without a visible window. No second instance was opened.");
+    return;
+  }
   if (decision == appswitch::Decision::Unknown)
     warn(L"Skipped " + leaf(file) +
          L" because Windows couldn't confirm whether it is running.");
@@ -75,14 +100,14 @@ BOOL CALLBACK closeWindow(HWND w, LPARAM arg) {
 void apps(Profile &p) {
   vector<pair<DWORD, S>> list;
   if (any_of(p.rules.begin(), p.rules.end(),
-             [](auto &r) { return r.action >= 2; }))
+             [](auto &r) { return r.action==2||r.action==3; }))
     list = processes().paths;
   vector<Rule> closing;
   for (auto &r : p.rules) {
     if (!r.action)
       continue;
-    if (r.action == 1) {
-      openOnce(r.file);
+    if (r.action == 1||r.action==4) {
+      openOnce(r.file,false,r.action==4);
       continue;
     }
     if (appswitch::equal(r.file, core) || appswitch::equal(r.file, ui))

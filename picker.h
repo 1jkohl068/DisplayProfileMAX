@@ -6,7 +6,7 @@ S primaryId() {
   return i >= 0 && i < (int)primaryIds.size() ? primaryIds[i] : L"";
 }
 void syncDisplayRoles() {
-  HWND list = GetDlgItem(host, 33);
+  HWND list = GetDlgItem(parentFor(33),33);
   auto primary = primaryId();
   for (int i = 0; i < (int)monitors.size(); ++i) {
     S state = !configuring() ? L"Unchanged"
@@ -15,13 +15,13 @@ void syncDisplayRoles() {
     ListView_SetItemText(list, i, 2, state.data());
   }
   int row = ListView_GetNextItem(list, -1, LVNI_SELECTED);
-  EnableWindow(GetDlgItem(host, 77), configuring() && row >= 0 &&
+  EnableWindow(GetDlgItem(parentFor(77),77), configuring() && row >= 0 &&
     row < (int)monitors.size() && monitors[row].screen.id != primary);
 }
 void updatePrimary(S wanted) {
   primaryIds.clear();
   send(34, CB_RESETCONTENT);
-  auto list = GetDlgItem(host, 33);
+  auto list = GetDlgItem(parentFor(33),33);
   int selected = 0;
   for (int i = 0; i < (int)monitors.size(); i++)
     if (ListView_GetCheckState(list, i)) {
@@ -34,17 +34,17 @@ void updatePrimary(S wanted) {
   if (!primaryIds.empty())
     send(34, CB_SETCURSEL, selected);
   EnableWindow(list, configuring());
-  EnableWindow(GetDlgItem(host, 34), configuring() && !primaryIds.empty());
+  EnableWindow(GetDlgItem(parentFor(34),34), configuring() && !primaryIds.empty());
   syncDisplayRoles();
   SetDlgItemTextW(
-      host, 76,
-      !configuring() ? L"This profile leaves displays unchanged."
+      parentFor(76),76,
+      !configuring() ? indexEdit==0?L"Return to the screens in use before profile switching.":L"This profile leaves displays unchanged."
       : primaryIds.empty()
           ? L"Enable at least one display to continue."
           : L"Pick a primary above or select a row and click Make primary. Unchecked displays turn off.");
 }
 void makePrimary() {
-  HWND list = GetDlgItem(host, 33);
+  HWND list = GetDlgItem(parentFor(33),33);
   int i = ListView_GetNextItem(list, -1, LVNI_SELECTED);
   if (!configuring() || i < 0 || i >= (int)monitors.size()) return;
   ListView_SetCheckState(list, i, TRUE);
@@ -93,7 +93,7 @@ void showDisplays(bool refresh = false) {
     label(L"", 36, 373, 635, 48, 0, 76);
   }
   send(32, BM_SETCHECK, edit ? BST_CHECKED : BST_UNCHECKED);
-  auto list = GetDlgItem(host, 33);
+  auto list = GetDlgItem(parentFor(33),33);
   ListView_DeleteAllItems(list);
   for (int i = 0; i < (int)monitors.size(); ++i) {
     auto &m = monitors[i];
@@ -113,10 +113,10 @@ void showDisplays(bool refresh = false) {
   }
   updatePrimary(primary);
   if (monitors.empty())
-    SetDlgItemTextW(host, 76,
+    SetDlgItemTextW(parentFor(76),76,
                     L"No displays detected. Check connections and refresh.");
   else if (edit && !enabled.empty())
-    SetDlgItemTextW(host, 76,
+    SetDlgItemTextW(parentFor(76),76,
                     L"A saved display is missing. Refresh or choose a "
                     L"replacement before saving.");
   building = previous;

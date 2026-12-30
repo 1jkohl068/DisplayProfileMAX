@@ -64,6 +64,7 @@ bool restoreStartup() {
       L"Could not verify display recovery. Use Win + P or Extend all displays in the tray.";
   return false;
 }
+extern vector<Screen> homeScreens;
 void forgetSwitch();
 void factoryReset() {
   if(busy){
@@ -73,7 +74,7 @@ void factoryReset() {
   }
   busy=true;
   forgetSwitch();
-  bool ok=restoreStartup();
+  bool ok=restoreStartup();if(ok)homeScreens.clear();
   warning.clear();
   restoreFunctions();
   ignoreAppEdgesUntil=GetTickCount64()+5000;
