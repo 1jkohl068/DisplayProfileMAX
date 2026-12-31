@@ -42,7 +42,7 @@ bool requestSteam(int action){
   if(action==3){
     auto scan=processes();
     for(auto&[pid,path]:scan.paths)if(matchApp(leaf(path),L"steam.exe")){
-      activation::focus(path,scan,{pid});return true;
+      return activation::focus(path,scan,{pid});
     }
   }
   if(action==2&&!bigPicture())return true;

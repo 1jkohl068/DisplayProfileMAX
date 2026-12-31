@@ -1,8 +1,10 @@
-# DisplayProfile MAX 1.0.0 RC2 testing checklist
+# Steam and profile switching test build
 
-Use the portable package for isolated testing on Windows 11 x64.
+This portable build retains RC2 version metadata. Extract it in a new writable folder, exit the installed tray app and launch DisplayProfileMAX.exe. The Data folder is separate from your installation. Test profiles can still change real Windows settings.
 
-Exit the installed tray app first. Extract the portable version to a separate writable folder, leave Portable.txt next to both programs and launch DisplayProfileMAX.exe. The portable version uses its own Data folder. Switching a profile still changes real system settings. Back up the installed version before testing. Use a copy of a trusted backup for migration tests. Keep the original for reverting to the released app.
+1. Close Steam to its tray icon. Apply a profile with Open app → Steam.exe and the foreground checkbox off. Verify the main window appears. Repeat with the checkbox on and with Steam → Open Steam. Check for a single Steam client. Try a minimized window and a fully closed client too.
+2. Enable controller detection, assign different profiles to each event and keep the controller on while exiting and restarting the tray. The initial connection should not switch profiles. After three seconds, turn the controller off and on again. Check for a single switch at each transition. During the first three seconds, changes are only used to establish the starting state.
+3. Set up three profiles with distinct, reversible actions. Under Add an action → Apply profile, link the first to the second and the second to the third. Apply the first and verify the third becomes active. Undo once. Try a condition that skips the third, then try introducing a loop and verify that saving is blocked.
 
 ## Suggested checks
 

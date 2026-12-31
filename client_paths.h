@@ -45,6 +45,11 @@ inline S steamClient(const S&file) {
  }
  return {};
 }
+// An ordinary Open app rule must reveal Steam when it only has a tray icon.
+// Undo never raises a client that was already running.
+inline bool requestExistingWindow(bool recovering,bool foreground,const S& client){
+ return !recovering&&(foreground||!client.empty());
+}
 inline bool steamWindowTitle(const S&caption){
  return equal(caption,L"Steam")||equal(caption,L"Steam - Library")||equal(caption,L"Steam - Store");
 }

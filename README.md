@@ -1,3 +1,5 @@
+> **Test branch based on RC2.** Public downloads below refer to the previous release. See [the test checklist](PREVIEW.md).
+
 # What is DisplayProfile MAX?
 
 DisplayProfile MAX is a lightweight Windows utility that lets you switch between custom desktop configurations with a single keyboard shortcut. Whether you're gaming at your desk, playing from the couch, working, or watching movies, DisplayProfile MAX can automatically configure your monitors, audio output, Bluetooth devices, and running applications to suit your needs. Create, customize, and share profiles while keeping resource usage minimal.
@@ -22,7 +24,7 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 
 - **Switching** — right-click the tray icon to switch. Repeat the active profile’s keyboard shortcut to apply Default. Both options start enabled. Assign Undo last switch in Shortcuts to recover the previous state once per switch.
 - **Profile management** — duplicate an existing profile or back up and restore all settings under Settings → Backups & imports. Only restore your own trusted `.dpbackup` files. They can include executable paths, URLs and automatic script actions.
-- **Steam Controller** — enable detection in Settings and select profiles for connection and disconnection through the 2026 Puck. Each selection starts at None.
+- **Steam Controller** — enable detection in Settings and select profiles for connection and disconnection through the 2026 Puck. Each selection starts at None. For the first three seconds after starting the app or enabling detection, the tray learns the current controller state without applying a connection or disconnection profile.
 
 - **Profile builder** — use Settings → Profile defaults to choose your steps. Choose Guided step order and drag a step or use Alt + Up / Down. Review every change before saving. Apply immediately is optional.
 - **Displays** — select connected screens, turn others off and choose the primary monitor. DisplayProfile MAX uses local positions and display modes. Changed layouts have a 15-second confirmation timer by default. Re-enable it in Settings after choosing Don’t show this again.
@@ -66,7 +68,7 @@ Expand any category on the right while creating or editing a profile to choose a
 | Night light | Toggle the filter through English Windows 11 Settings. |
 | Wallpaper Engine | Enable in Settings first. Pick a named screen and choose an installed wallpaper by thumbnail or remove its wallpaper. Pause, resume, mute, unmute and hiding icons are global controls. |
 | Display detection profile switching | Run a profile when a specific screen connects or disconnects. |
-| Profile chaining | Run other profiles in order. Cycles are rejected. |
+| Apply profile | Run another saved profile after the current one. The last profile reached becomes active. Missing profiles and cycles are blocked. |
 | Conditional actions | Gate individual actions on an app, display or AC/battery state. |
 
 Saving a trigger starts monitoring it. Hiding a step changes the builder only. To stop a saved automation, edit the profile and remove its rule.
@@ -132,12 +134,18 @@ DisplayProfile MAX rejects duplicate combinations, reserved keys and plain typin
 - **Bluetooth** tries to reconnect a paired device before switching sound. Prefer the audio entry for headphones. The classic entry requests supported installed services, which may have no effect if already enabled. Controllers may need waking or manual connection. LE-only devices may be absent. Check the tray menu for warnings.
 - **Sound** changes playback and communications defaults through Windows' undocumented PolicyConfig interface. Connect the device before configuring its output and use Refresh devices.
 - **Apps** opens a searchable list of running programs for Open app and Close app. Programs with visible windows appear first, followed by background apps. Use **Show processes** to inspect process IDs and paths. Close app groups matching instances and qualifying helpers under the main app. Check the path below the list, then double-click a row or choose **Select app**. Use **Refresh** to rescan or **Browse for .exe...** to choose a file manually.
-- **Open app** lets you select a command and check **Bring this app to the foreground if already running**. Windows may deny focus or an app may have no visible window. Eligible hidden and minimized windows are restored. Steam activation checks the client and its web helpers, waits for its main window and can request the Library. DisplayProfile MAX checks the current Windows session before each launch, including tray apps. It compares full paths and, when available, file identities. A different program with the same filename in another directory can still open. If Windows blocks a matching process lookup, DisplayProfile MAX skips the launch and reports a warning. Repeated launches are suppressed for five seconds while an app starts. If an app uses a separate launcher that exits, choose the actual running program from the list.
+- **Open app** lets you select a command and check **Bring this app to the foreground if already running**. Windows may deny focus or an app may have no visible window. Eligible hidden and minimized windows are restored. For Steam, Open app also requests the main window when the client is in the tray, even without the foreground checkbox. It can request the Library if the main window stays hidden. DisplayProfile MAX checks the current Windows session before each launch, including tray apps. It compares full paths and, when available, file identities. A different program with the same filename in another directory can still open. If Windows blocks a matching process lookup, DisplayProfile MAX skips the launch and reports a warning. Repeated launches are suppressed for five seconds while an app starts. If an app uses a separate launcher that exits, choose the actual running program from the list.
 - **Close app** defaults to **Fully close application**. Select the rule to change its close method. **Close window** lets the app stay in the tray. **Fully close application** requests a normal exit, then checks for surviving or restarted processes. Turn on the optional force fallback only if you accept losing unsaved work. **Force terminate application** skips the normal exit attempt.
 - Grouping uses full executable paths in the current user session. Different executables must also have a matching parent chain, installation folder and matching product and company metadata. Windows components, known shared hosts and unverifiable processes are skipped. If Discord changes its folder, a saved app rule can follow a single active classic or Phoenix version in the same local Discord installation. If multiple candidates are found or you use a different installation, select the running app again. Legacy force actions remain path-specific. See the [release notes](RELEASE-0.9.6.md) for limits and compatibility.
 - **Steam and Big Picture** lets a profile open or close Steam, enter or exit Big Picture, or leave Steam unchanged. Closing Steam requests a normal client exit and can interrupt games. With an Open Big Picture profile configured, Ctrl + Alt + F10 reapplies the previous profile.
 - **Settings → Steam & controllers** starts off. Turn it on to exit Big Picture when switching directly from an Open Big Picture profile to one set to Leave unchanged. Explicit Steam actions take priority.
 - **Steam Input** users can assign a DisplayProfile MAX keyboard shortcut to a controller button in Steam's layout editor. DisplayProfile MAX does not modify Steam layouts or read account credentials.
+
+## Apply another profile
+
+Select the starting profile, choose **Add an action → Apply profile**, select another saved profile and click **Add profile**. You can also use **Advanced → Apply profile** in the editor. Add multiple profiles in the order you want them to run. Review the sequence and save.
+
+For example, a TV profile can switch displays and audio first, then apply a Movie profile that opens your browser. The last profile reached is shown as active. Conditions can skip a destination and Action delays can pause before the handoff. Undo last switch restores supported settings from before the sequence. A chain cannot loop or run more than 64 profiles.
 
 ## Updates
 

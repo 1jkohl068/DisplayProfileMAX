@@ -413,6 +413,7 @@ void command(int id, int code) {
   }
   if(id==511&&code==EN_CHANGE){category=-1;populate(section==9?514:510,textOf(511));return;}
   if(section==9){
+    if(id==555){includeStep(Chain);page=Chain;section=0;render();return;}
     if(id>=560&&id<=567){category=id-560;populate(514);SetFocus(GetDlgItem(host,514));return;}
     if(id==553&&(category>=0||!textOf(511).empty())){category=-1;SetDlgItemTextW(host,511,L"");populate(514);return;}
     if(id==552||id==553){section=0;render();return;}
@@ -463,6 +464,7 @@ void command(int id, int code) {
       int row=send(522,LB_GETCURSEL);if(row<0||row>=int(rows.size()))return;
       target=rows[row];add=target==Basics;id=14;
     }
+    if(id==556){target=Chain;id=14;}
     if(id==302){target=Displays;id=14;}
     if(add)id=14;
     if(id==86){PostMessageW(host,WM_CLOSE,0,0);return;}

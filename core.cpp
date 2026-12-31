@@ -67,10 +67,10 @@ void openOnce(const S &requested,bool recovering=false,bool foreground=false) {
   // Background and tray processes count even without a visible window.
   if(recovering)guard.recent.erase(file);
   auto decision = guard.check(scan, file, GetTickCount64(), same);
-  if(foreground&&decision==appswitch::Decision::Running){
+  if(decision==appswitch::Decision::Running&&appswitch::requestExistingWindow(recovering,foreground,steam)){
     set<DWORD> ids;
     for(auto&[pid,path]:scan.paths)if(matchApp(path,file)||same(file,path))ids.insert(pid);
-    activation::focus(file,scan,ids);
+    activation::focus(file,scan,ids,foreground);
     return;
   }
   if (decision == appswitch::Decision::Unknown)

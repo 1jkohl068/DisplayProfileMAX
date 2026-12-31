@@ -3,7 +3,7 @@ bool waitAction(DWORD ms);
 namespace activation {
 struct Target {
  map<DWORD,S> paths;
- bool steam=false;
+ bool steam=false,foreground=true;
  HWND window=nullptr;
  int best=-1;
 };
@@ -19,6 +19,12 @@ BOOL CALLBACK candidate(HWND w,LPARAM param){
  if(GetWindow(w,GW_OWNER)&&!(ex&WS_EX_APPWINDOW)&&!main)return TRUE;
  auto style=GetWindowLongPtrW(w,GWL_STYLE);
  bool visible=IsWindowVisible(w);
+ // Hidden Chromium hosts are not restorable Steam UI. Let the client
+ // create/show its main window through the Steam protocol instead.
+ if(target.steam){
+   DWORD cloaked=0;
+   if(!visible||(SUCCEEDED(DwmGetWindowAttribute(w,DWMWA_CLOAKED,&cloaked,sizeof(cloaked)))&&cloaked))return TRUE;
+ }
  if(!visible&&!main&&!(ex&WS_EX_APPWINDOW)&&(style&WS_CAPTION)!=WS_CAPTION)return TRUE;
  WINDOWPLACEMENT placement{sizeof(placement)};
  if(!GetWindowPlacement(w,&placement))return TRUE;
@@ -46,6 +52,7 @@ inline bool restore(Target&target){
  if(IsIconic(w))ShowWindowAsync(w,SW_RESTORE);
  else if(!IsWindowVisible(w))ShowWindowAsync(w,SW_SHOW);
  if(IsWindowVisible(w)&&!IsIconic(w)){
+   if(!target.foreground)return true;
    if(GetForegroundWindow()!=w){
      SetWindowPos(w,HWND_TOP,0,0,0,0,SWP_NOMOVE|SWP_NOSIZE|SWP_ASYNCWINDOWPOS|SWP_NOACTIVATE);
      SetForegroundWindow(w);
@@ -56,10 +63,10 @@ inline bool restore(Target&target){
  }
  return false;
 }
-inline void focus(const S&file,const appswitch::Snapshot&scan,const set<DWORD>&ids){
+inline bool focus(const S&file,const appswitch::Snapshot&scan,const set<DWORD>&ids,bool foreground=true){
  S client=appswitch::steamClient(file);
  Target target;
- target.steam=!client.empty();
+ target.steam=!client.empty();target.foreground=foreground;
  auto update=[&](const appswitch::Snapshot&s){
    target.paths.clear();
    for(auto&[pid,path]:s.paths){
@@ -68,29 +75,32 @@ inline void focus(const S&file,const appswitch::Snapshot&scan,const set<DWORD>&i
    }
  };
  update(scan);
- safety::log(L"Request foreground");
+ safety::log(foreground?L"Request foreground":L"Request existing Steam window");
  if(target.steam){
-   if(restore(target))return;
-   for(auto&[pid,path]:target.paths)if(appswitch::equal(path,client))AllowSetForegroundWindow(pid);
+   if(restore(target))return true;
+   if(foreground)for(auto&[pid,path]:target.paths)if(appswitch::equal(path,client))AllowSetForegroundWindow(pid);
+   safety::log(L"Request Steam main window");
    if(!launchApp(L"steam://open/main"))safety::log(L"Steam main command unavailable");
  }
  // Give tray clients time to create their window, including a new Steam helper.
  for(int i=0;i<(target.steam?32:10);i++){
-   if(i&&!waitAction(125))return;
+   if(i&&!waitAction(125))return false;
    if(target.steam&&i&&i%4==0)update(processes());
-   if(target.steam&&i==12&&(!target.window||!IsWindowVisible(target.window))){
+   if(target.steam&&i==12&&(!target.window||!IsWindowVisible(target.window)||IsIconic(target.window))){
      safety::log(L"Steam main window absent, requesting Library");
      launchApp(L"steam://open/games");
    }
-   if(restore(target))return;
+   if(restore(target))return true;
  }
- if(target.window&&IsWindow(target.window)){
+ if(target.window&&IsWindowVisible(target.window)&&!IsIconic(target.window)){
    FlashWindow(target.window,TRUE);
    safety::log(L"Foreground not granted");
    warn(L"Windows did not bring "+leaf(file)+L" to the foreground.");
+   return true;
  }else{
    safety::log(L"No restorable application window");
    warn(leaf(file)+L" has no restorable window. Check its tray menu.");
+   return false;
  }
 }
 }

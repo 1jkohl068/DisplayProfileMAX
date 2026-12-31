@@ -149,7 +149,10 @@ bool passes(const Option&o){
  SYSTEM_POWER_STATUS power{};
  return GetSystemPowerStatus(&power)&&power.ACLineStatus==(n==4?1:0);
 }
-bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
+bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes,int&destination){
+ // Track only profiles actually entered, including nested/conditional actions.
+ // Publish the final selection once, after the whole switch succeeds.
+ destination=i;
  // The empty Default only reverses layouts changed by this tray session.
  safety::log(L"Profile index="+to_wstring(i)+safety::shellStatus());
  auto p=withDefaultScreens(profiles[i],i,homeScreens);
@@ -195,7 +198,7 @@ bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
     case Chain:{
       if(!p.steam&&!handledSteam){steamStep();handledSteam=true;}
       int j=named(profiles,p.options[a.index].target);
-      if(j<0||!runProfile(j,prefs,before,minutes))return false;
+      if(j<0||!runProfile(j,prefs,before,minutes,destination))return false;
       break;
     }
     default:{
@@ -250,7 +253,8 @@ void activate(int i){
  int minutes=0;
  auto prefs=preferences();safety::logging=prefs.logging;
  auto startTick=GetTickCount64();
- bool ok=runProfile(i,prefs,*before,minutes);
+ int destination=i;
+ bool ok=runProfile(i,prefs,*before,minutes,destination);
  if(safety::logging){safety::log(L"Switch elapsedMs="+to_wstring(GetTickCount64()-startTick));safety::sample();}
  safety::log(L"Switch completed="+to_wstring(ok)+L" warning="+to_wstring(!warning.empty())+safety::shellStatus());
  before->exchange();baseline.exchange();before->mergeChanges();
@@ -264,8 +268,8 @@ void activate(int i){
  if(ok||before->display||before->started){
    forgetSwitch();undo=move(before);
    if(ok){
-     if(profiles[i].steam==1&&!restored&&profiles[active].steam!=1)previous=active;
-     active=i;applied=true;restored=false;
+     if(profiles[destination].steam==1&&!restored&&profiles[active].steam!=1)previous=active;
+     active=destination;applied=true;restored=false;
      if(minutes){
        deadline=GetTickCount64()+minutes*60000;
        if(!SetTimer(host,96,minutes*60000,nullptr))warn(L"Could not schedule automatic undo.");

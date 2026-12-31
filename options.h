@@ -36,7 +36,7 @@ inline FeatureInfo featureInfo(int kind){
  {L"Night light",L"Toggle the blue light filter using English Windows Settings."},
  {L"Wallpaper Engine",L"Choose installed wallpapers by display, control playback or hide desktop icons."},
  {L"Display detection profile switching",L"Apply this profile when a particular monitor connects or disconnects."},
- {L"Profile chaining",L"Run other profiles after this one, in the order you add them."},
+ {L"Apply profile",L"Chain profiles after this one finishes. The last profile becomes active."},
  {L"Conditional actions",L"Run an action only if an app, display or power condition matches."},
  {L"Action delays",L"Wait before individual actions. This step always appears just before review."},
  {L"Taskbar visibility",L"Hide or show an existing Windows taskbar on each display independently."}

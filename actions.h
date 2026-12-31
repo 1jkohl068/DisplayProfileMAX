@@ -1,5 +1,6 @@
 #pragma once
 #include "profiles.h"
+#include <cstdint>
 #include <functional>
 struct Preferences {
  bool steam=false,toggle=true,confirm=true,tray=true,puck=false,wall=false;
@@ -133,6 +134,21 @@ inline bool parseBackup(const S&s,Backup&b){
  Bindings bindings;
  return !b.profiles.empty()&&validChains(b.profiles)&&triggerConflict(b.profiles).empty()&&!buildBindings(b.profiles,b.keys,bindings);
 }
+// The first live reports from a receiver after a core restart describe
+// existing state. Learn them without inventing a connect event.
+struct PuckEdges {
+ bool connected=false;
+ uint64_t learnUntil=0;
+ void start(uint64_t now){connected=false;learnUntil=now+3000;}
+ bool observe(bool online,uint64_t now){
+   if(now<learnUntil){connected=online;return false;}
+   return online!=connected;
+ }
+ bool commit(bool online){
+   if(online==connected)return false;
+   connected=online;return true;
+ }
+};
 inline int puckReport(unsigned id,unsigned value){
  if(id==0x79)return value==1?0:value==2?1:-1;
  return id==0x42||id==0x45?1:-1;

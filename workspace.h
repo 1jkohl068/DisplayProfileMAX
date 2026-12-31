@@ -411,7 +411,8 @@ void addPage(){
  button(552,L"\u2039   Back to editing",18,87,241);
  label(draft.name,23,154,238,32,2);
  label(L"Choose a category or search for a setting. Enable Wallpaper Engine in Settings to use it here.",23,201,225,142);
- label(L"Add an action",316,94,655,42,1);
+ label(L"Add an action",316,94,450,42,1);
+ button(555,L"Apply profile",829,94,177);
  searchField(316,155,690);listBox(514,316,207,698,386,60);
  for(int i=0;i<8;i++)control(560+i,L"BUTTON",categoryNames[i],316+i%2*355,207+i/2*98,341,84,BS_OWNERDRAW|WS_TABSTOP,2);
  EnableWindow(GetDlgItem(host,563),preferences().wall);
@@ -424,5 +425,6 @@ void overflow(){
  button(90,L"Duplicate profile",316,205,223);button(15,L"Export profile",555,205,223);
  button(87,L"Stream Deck shortcut",316,262,223);button(16,L"Delete profile",555,262,223);
  EnableWindow(GetDlgItem(host,16),selected!=0);
- button(531,L"Profile defaults",316,354,223);button(534,L"Backups & imports",555,354,223);
+ button(556,L"Add profile action...",316,315,223);
+ button(531,L"Profile defaults",316,364,223);button(534,L"Backups & imports",555,364,223);
 }
