@@ -426,9 +426,11 @@ void command(int id, int code) {
   }
   if(id==510&&code==LBN_SELCHANGE){
     int row=send(510,LB_GETCURSEL);if(row<0||row>=int(rows.size()))return;
-    id=300+rows[row];send(510,LB_SETCURSEL,find(rows.begin(),rows.end(),page)-rows.begin());
+    if(rows[row]<0)return;
+    id=300+rows[row];
+    auto old=find(rows.begin(),rows.end(),page);
+    send(510,LB_SETCURSEL,old==rows.end()?-1:int(old-rows.begin()));
   }
-  if(id==513)id=300+Delay;
   bool add=id==512;category=-1;
   int target=0;
   if (!page) {
@@ -436,12 +438,11 @@ void command(int id, int code) {
     if(id==516){if(!SendMessageW(trayWindow(),undoMsg,0,0))info(L"No switch is available to undo right now.",host);return;}
     if(id==517){if(ask(host,L"Reset all functions to their startup state? Saved profiles are kept."))PostMessageW(trayWindow(),factoryMsg,0,0);return;}
     if(id>=530&&id<=535){section=id-528;render();return;}
-    if(id>=540&&id<=548&&id!=547){
-      auto v=preferences();bool* values[]={&v.dark,&v.toggle,&v.tray,&v.confirm,&v.stabilize,&v.steam,&v.wall,nullptr,&v.logging};
+    if(settingsCommand(id,code))return;
+    if(id>=540&&id<=548&&code==BN_CLICKED){
+      auto v=preferences();bool* values[]={&v.dark,&v.toggle,&v.tray,&v.confirm,&v.stabilize,&v.steam,&v.wall,&v.puck,&v.logging};
       *values[id-540]=checked(id);
-      if(!savePrefs(v))info(L"Could not save settings.",host);
-      else PostMessageW(trayWindow(),optionsChanged,0,0);
-      render();return;
+      savePreference(v);return;
     }
     if(id==549){
       SendMessageW(trayWindow(),sampleMsg,0,0);
@@ -466,9 +467,7 @@ void command(int id, int code) {
     if(add)id=14;
     if(id==86){PostMessageW(host,WM_CLOSE,0,0);return;}
     if(updater::running&&id!=12)return;
-    if(id==547){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);render();return;}
-    if(id==82){chooseFeatures();return;}
-    if(id==85){info(L"DisplayProfile MAX 1.0.0 RC1\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX 1.0.0 RC2\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if (id == 19) {
       updater::start();
@@ -636,7 +635,7 @@ void command(int id, int code) {
   if(jump){
     if(add)section=9;
     else {includeStep(id-300);page=id-300;}
-    render();return;
+    bool fromRail=GetFocus()==GetDlgItem(host,510);render();if(fromRail&&!add)SetFocus(GetDlgItem(host,510));return;
   }
   if (indexEdit>=0||(page == 5 && id == 22)) {
     if (indexEdit == 0 &&
@@ -677,7 +676,31 @@ void draw(DRAWITEMSTRUCT &d) {
     }
     return;
   }
-  if(id==12||id==510){
+  if(id==510&&d.itemID<rows.size()){
+    int k=rows[d.itemID];visuals::fill(dc,r,side);
+    auto row=r;InflateRect(&row,-px(2),-px(2));
+    bool activeRow=k==page;
+    if(activeRow||down)visuals::rounded(dc,row,activeRow?selection:visuals::hover(),7);
+    row.left+=px(11);row.right-=px(9);
+    if(k<0){
+      int group=-1-k;
+      static constexpr Icon glyph[]={Icon::monitor,Icon::sound,Icon::apps,Icon::wall,Icon::game,Icon::power,Icon::bolt,Icon::settings};
+      bool open=expanded.count(group)||GetWindowTextLengthW(GetDlgItem(host,511));
+      visuals::icon(dc,glyph[group],row.left,cy,muted,17);
+      row.left+=px(28);row.right-=px(17);
+      visuals::text(dc,categoryNames[group],row,ink,2);
+      visuals::icon(dc,open?Icon::down:Icon::right,row.right,cy,muted,15);
+    }else{
+      bool fixed=k==Basics||k==Review;
+      if(fixed)visuals::icon(dc,visuals::featureIcon(k),row.left,cy,muted,17);
+      row.left+=px(fixed?28:39);
+      if(!fixed&&uses(draft,k)){
+        visuals::icon(dc,Icon::check,row.right-px(16),cy,accent,15);
+        row.right-=px(21);
+      }
+      visuals::text(dc,shortName(k),row,activeRow?ink:muted,activeRow?2:0);
+    }
+  }else if(id==12){
     visuals::fill(dc,r,side);
     RECT row=r;InflateRect(&row,-px(2),-px(3));
     if(down)visuals::rounded(dc,row,selection,8);
@@ -695,9 +718,6 @@ void draw(DRAWITEMSTRUCT &d) {
         visuals::rounded(dc,dot,accent,4);pill.left+=px(21);
         visuals::text(dc,L"Active",pill,accent,4);row.right-=px(75);
       }
-    }else if(id==510&&d.itemID<rows.size()){
-      name=shortName(rows[d.itemID]);symbol=visuals::featureIcon(rows[d.itemID]);
-      if(down){row.right-=px(16);visuals::icon(dc,Icon::right,row.right,cy,ink,15);}
     }else return;
     visuals::icon(dc,symbol,row.left,cy,down?ink:muted,19);
     row.left+=px(31);visuals::text(dc,name,row,ink,down?2:0);
@@ -747,7 +767,7 @@ void draw(DRAWITEMSTRUCT &d) {
     box.top=cy;box.bottom+=px(25);visuals::text(dc,hints[id-560],box,muted,4);
   }else{
     RECT pos{};GetWindowRect(d.hwndItem,&pos);MapWindowPoints(nullptr,host,(POINT*)&pos,2);
-    bool rail=pos.left<px(278)&&pos.top>=px(66);
+    bool rail=(rightRail()?pos.left>=px(740):pos.left<px(278))&&pos.top>=px(66);
     bool tab=id==500||id==80||id==89;
     bool chosen=(id==500&&(!section||section>=8))||(id==80&&section==1)||(id==89&&section>=2&&section<=7);
     bool nav=rail&&((id>=530&&id<=535&&section==id-528)||(id==550&&section==1));
@@ -830,12 +850,12 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   }
   if(m==WM_ERASEBKGND){
     auto dc=(HDC)a;RECT r{};GetClientRect(w,&r);FillRect(dc,&r,bg);
-    RECT rail{0,px(66),px(278),r.bottom};SetDCBrushColor(dc,side);FillRect(dc,&rail,(HBRUSH)GetStockObject(DC_BRUSH));
+    int split=px(rightRail()?740:278);
+    visuals::fill(dc,{rightRail()?split:0,px(66),rightRail()?r.right:split,r.bottom},side);
     visuals::fill(dc,{0,px(65),r.right,px(65)+1},visuals::border());
-    visuals::fill(dc,{px(277),px(66),px(277)+1,r.bottom},visuals::border());
-    visuals::fill(dc,{px(278),px(620),r.right,px(620)+1},visuals::border());
+    visuals::fill(dc,{split-1,px(66),split,r.bottom},visuals::border());
+    visuals::fill(dc,{rightRail()?0:split,px(620),r.right,px(620)+1},visuals::border());
     if(!page&&!section)visuals::fill(dc,{px(21),px(563),px(255),px(563)+1},visuals::border());
-    if(page&&section!=9)visuals::fill(dc,{px(21),px(620),px(255),px(620)+1},visuals::border());
     return 1;
   }
   if (m == WM_COMMAND) {
@@ -888,7 +908,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if (m == WM_CTLCOLORSTATIC || m == WM_CTLCOLORBTN) {
     auto dc = (HDC)a;
     RECT pos{};GetWindowRect((HWND)b,&pos);MapWindowPoints(nullptr,w,(POINT*)&pos,2);
-    auto c=pos.left<px(278)&&pos.top>=px(66)?side:paper;
+    auto c=(rightRail()?pos.left>=px(740):pos.left<px(278))&&pos.top>=px(66)?side:paper;
     SetDCBrushColor(dc,c);SetBkColor(dc,c);
     SetTextColor(dc, (GetDlgCtrlID((HWND)b)==71||GetDlgCtrlID((HWND)b)==97) ? muted : ink);
     return (LRESULT)GetStockObject(DC_BRUSH);
@@ -994,7 +1014,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(1060), px(696)};
   AdjustWindowRect(&r, style, FALSE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX 1.0.0 RC1 - Portable":L"DisplayProfile MAX 1.0.0 RC1", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX 1.0.0 RC2 - Portable":L"DisplayProfile MAX 1.0.0 RC2", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);

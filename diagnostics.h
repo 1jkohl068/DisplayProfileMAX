@@ -33,7 +33,7 @@ void problem(S reason){
  if(prefs.stabilize)return;
  prefs.stabilize=true;
  if(!savePrefs(prefs)){
-   log(L"Saving stabilization failed");warn(L"Could not enable display stabilization. Check Options.");return;
+   log(L"Saving stabilization failed");warn(L"Could not enable display stabilization. Check Settings.");return;
  }
  log(L"Display stabilization automatically enabled");
  pending=true;
@@ -44,12 +44,12 @@ void notifyChange(){
  if(!pending||busy)return;
  KillTimer(host,noticeID);pending=false;
  if(preferences().stabilize)
-   info(L"Display stabilization was turned on after a display switch encountered a problem. This does not establish what caused it.\n\nFuture switches will wait for the displays to settle. You can turn this off in Options.");
+   info(L"Display stabilization was turned on after a display switch encountered a problem. This does not establish what caused it.\n\nFuture switches will wait for the displays to settle. You can turn this off in Settings.");
  DeleteFileW(notice().c_str());
 }
 void start(){
  logging=preferences().logging;
- log(L"Core 1.0.0-rc.1 started"+shellStatus());
+ log(L"Core 1.0.0-rc.2 started"+shellStatus());
  if(readText(marker())==L"DisplayChange1"){
    problem(L"Previous display operation interrupted");
    DeleteFileW(marker().c_str());

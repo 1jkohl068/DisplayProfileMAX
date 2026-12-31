@@ -1,17 +1,6 @@
 #pragma once
 int section=0,category=-1;
-int groupFor(int k){
- switch(k){
- case Displays:case Brightness:case Hdr:case ModeOverride:return 0;
- case Sound:case MicInput:case Volume:case Bluetooth:return 1;
- case Apps:case WindowPos:case Taskbar:return 2;
- case Wallpaper:return 3;
- case Steam:case Streaming:case Rgb:case Deck:return 4;
- case Power:case ScreenTime:case ThemeMode:case NightMode:case Quiet:return 5;
- case Trigger:case Controller:case Schedule:case DisplayEvent:case Cycle:return 6;
- default:return 7;
- }
-}
+bool rightRail(){return page&&section!=9;}
 void showGroups(bool show){
  for(int i=560;i<568;i++)ShowWindow(GetDlgItem(host,i),show?SW_SHOW:SW_HIDE);
  for(int i:{514,554})ShowWindow(GetDlgItem(host,i),show?SW_HIDE:SW_SHOW);
@@ -26,6 +15,14 @@ S shortName(int k){
  case Sound:return L"Audio output";
  case Bluetooth:return L"Bluetooth";
  case Delay:return L"Action delays";
+ case DisplayEvent:return L"Display detection";
+ case Trigger:return L"App triggers";
+ case Deck:return L"Stream Deck shortcut";
+ case Controller:return L"Controller shortcuts";
+ case Brightness:return L"Brightness";
+ case Quiet:return L"Do not disturb";
+ case ModeOverride:return L"Display modes";
+ case MicInput:return L"Microphone";
  default:return title(k);
  }
 }
@@ -47,46 +44,94 @@ void addRow(int id,int k){
 }
 void populate(int id,S query={}){
  rows.clear();send(id,LB_RESETCONTENT);
- bool integration=id==514&&preferences().wall;
- if(id==514)for(int k=Basics;k<EndFeature;k++){
-   if(category>=0&&query.empty()&&groupFor(k)!=category)continue;
-   if(k==Wallpaper&&!integration)continue;
-   if(k==Basics||k==Review)continue;
-   if(!query.empty()&&!StrStrIW(title(k),query.c_str())&&!StrStrIW(shortName(k).c_str(),query.c_str())&&!StrStrIW(featureInfo(k).help,query.c_str()))continue;
-   addRow(id,k);
+ bool wall=preferences().wall;
+ auto matches=[&](int k){
+   int group=groupFor(k);
+   return query.empty()||StrStrIW(title(k),query.c_str())||StrStrIW(shortName(k).c_str(),query.c_str())||
+          StrStrIW(featureInfo(k).help,query.c_str())||(group>=0&&StrStrIW(categoryNames[group],query.c_str()));
+ };
+ if(id==514){
+   for(int k=Displays;k<EndFeature;k++)
+     if(k!=Review&&(category<0||groupFor(k)==category)&&(k!=Wallpaper||wall)&&matches(k))addRow(id,k);
+   showGroups(query.empty()&&category<0);
+   return;
  }
- if(id==514)showGroups(query.empty()&&category<0);
- if(id==510){
-   for(int k:steps){
-     if(k==Review&&indexEdit>=0)continue;
-     if(!query.empty()&&!StrStrIW(title(k),query.c_str())&&!StrStrIW(shortName(k).c_str(),query.c_str()))continue;
-     addRow(id,k);
-     if(k==page)send(id,LB_SETCURSEL,rows.size()-1);
+ rows=groupedRows(order,wall,indexEdit>=0,expanded,!query.empty(),matches);
+ for(int k:rows){
+   S label=k>0?shortName(k):S(categoryNames[-1-k])+(!query.empty()||expanded.count(-1-k)?L" expanded":L" collapsed");
+   send(id,LB_ADDSTRING,0,(LPARAM)label.c_str());
+ }
+ auto pos=find(rows.begin(),rows.end(),page);
+ if(pos!=rows.end())send(id,LB_SETCURSEL,pos-rows.begin());
+ SetDlgItemTextW(host,611,rows.empty()?L"No matching settings":L"");
+}
+void toggleCategory(int row){
+ if(row<0||row>=int(rows.size())||rows[row]>=0)return;
+ int group=-1-rows[row];
+ bool open=!textOf(511).empty()||expanded.count(group);
+ if(open)expanded.erase(group);else expanded.insert(group);
+ int top=send(510,LB_GETTOPINDEX);
+ if(!textOf(511).empty())SetDlgItemTextW(host,511,L"");
+ populate(510);
+ int header=find(rows.begin(),rows.end(),-1-group)-rows.begin();
+ send(510,LB_SETCURSEL,header);
+ int last=header;
+ while(last+1<int(rows.size())&&rows[last+1]>0&&rows[last+1]!=Review)++last;
+ send(510,LB_SETTOPINDEX,min(header,max(top,last-10)));
+}
+LRESULT CALLBACK navigationProc(HWND w,UINT msg,WPARAM key,LPARAM b,UINT_PTR,DWORD_PTR){
+ if(msg==WM_NCDESTROY)RemoveWindowSubclass(w,navigationProc,610);
+ if(msg==WM_GETDLGCODE&&b){
+   auto vk=((MSG*)b)->wParam;
+   if(vk==VK_RETURN||vk==VK_SPACE)return DLGC_WANTMESSAGE;
+ }
+ if(msg==WM_LBUTTONDOWN||msg==WM_LBUTTONDBLCLK){
+   auto hit=send(510,LB_ITEMFROMPOINT,0,b);int row=LOWORD(hit);
+   if(!HIWORD(hit)&&row<int(rows.size())&&rows[row]<0){
+     SetFocus(w);if(msg==WM_LBUTTONDOWN)toggleCategory(row);
+     return 0;
    }
  }
+ if(msg==WM_KEYDOWN){
+   int row=send(510,LB_GETCURSEL);
+   if(row>=0&&row<int(rows.size())){
+     int k=rows[row];
+     if(k<0&&(key==VK_SPACE||key==VK_RETURN||key==VK_LEFT||key==VK_RIGHT)){
+       bool open=expanded.count(-1-k)||!textOf(511).empty();
+       if((key!=VK_LEFT||open)&&(key!=VK_RIGHT||!open))toggleCategory(row);
+       return 0;
+     }
+     if(k>0&&(key==VK_RETURN||key==VK_SPACE)){
+       PostMessageW(host,WM_COMMAND,MAKEWPARAM(510,LBN_SELCHANGE),(LPARAM)w);return 0;
+     }
+   }
+ }
+ return DefSubclassProc(w,msg,key,b);
 }
 void searchField(int x,int y,int width){
  control(511,L"EDIT",L"",x,y,width,30,ES_AUTOHSCROLL|WS_BORDER|WS_TABSTOP);
  send(511,EM_SETCUEBANNER,TRUE,(LPARAM)L"Find a setting");
 }
 void editorFrame(){
- button(20,L"\u2039   All profiles",18,82,241);
- searchField(22,134,230);
- label(indexEdit<0?L"New profile":draft.name,23,185,228,26,2);
- listBox(510,15,220,248,332,39);populate(510);
- button(512,L"+   Add action",18,565,241);
- button(513,L"Action delays",18,634,241);
- label(indexEdit<0?L"New profile":draft.name+L"    /    Edit profile",316,86,650,26);
- label(shortName(page),316,118,706,44,1);
- button(520,L"Cancel",316,634,105);
+ if(groupFor(page)>=0)expanded.insert(groupFor(page));
+ label(L"Profile settings",762,88,272,33,3);
+ searchField(762,131,272);
+ auto nav=listBox(510,751,196,296,413,37);
+ label(L"",766,171,270,23,0,611);
+ SetWindowSubclass(nav,navigationProc,610,0);
+ populate(510);
+ button(20,L"\u2039   All profiles",756,634,279);
+ label(indexEdit<0?L"New profile":draft.name+L"    /    Edit profile",36,86,650,26);
+ label(shortName(page),36,118,676,44,1);
+ button(520,L"Cancel",36,634,105);
  if(indexEdit>=0){
-   button(23,L"Save and apply",857,634,165);
-   button(22,L"Save",742,634,105);
+   button(23,L"Save and apply",536,634,165);
+   button(22,L"Save",421,634,105);
  }else{
-   if(page!=Basics)button(21,L"Back",732,634,103);
-   button(22,page==Review?L"Save profile":L"Next",848,634,174);
+   if(page!=Basics)button(21,L"Back",411,634,103);
+   button(22,page==Review?L"Save profile":L"Next",527,634,174);
  }
- shiftX=280;shiftY=page==Displays?164:74;
+ shiftX=0;shiftY=page==Displays?164:74;
  if(page==Displays){shiftY=0;control(515,L"STATIC",L"",36,169,640,89,SS_OWNERDRAW);shiftY=164;}
 }
 HWND home(){
@@ -155,16 +200,137 @@ void drawDisplays(DRAWITEMSTRUCT&d){
    DrawTextW(dc,main?L"Primary":on?L"On":L"Off",-1,&box,DT_CENTER|DT_SINGLELINE|DT_VCENTER);
  }
 }
+bool storeOrder(const Order& next){
+ if(!validOrder(next)||!writeData(featureFile(),next.data(),sizeof(next))){
+   info(L"Couldn't save profile defaults.",host);return false;
+ }
+ order=next;
+ return true;
+}
+void fillOrder(HWND w,int selected){
+ auto items=movableSteps(order,preferences().wall);
+ SendMessageW(w,LB_RESETCONTENT,0,0);
+ for(int k:items){
+   S name=L"\u2261     "+S(title(k));
+   SendMessageW(w,LB_ADDSTRING,0,(LPARAM)name.c_str());
+ }
+ if(!items.empty())SendMessageW(w,LB_SETCURSEL,min(selected,int(items.size())-1),0);
+}
+void moveDefault(HWND w,int from,int to){
+ auto items=movableSteps(order,preferences().wall);
+ if(from<0||to<0||from>=int(items.size())||to>=int(items.size())||from==to)return;
+ if(storeOrder(reposition(order,items[from],items[to])))fillOrder(w,to);
+}
+LRESULT CALLBACK orderProc(HWND w,UINT msg,WPARAM key,LPARAM b,UINT_PTR,DWORD_PTR){
+ if(msg==WM_NCDESTROY)RemoveWindowSubclass(w,orderProc,621);
+ if(msg==WM_SYSKEYDOWN&&(key==VK_UP||key==VK_DOWN)){
+   int row=SendMessageW(w,LB_GETCURSEL,0,0);
+   moveDefault(w,row,row+(key==VK_UP?-1:1));return 0;
+ }
+ if(msg==WM_LBUTTONDOWN){
+   auto hit=SendMessageW(w,LB_ITEMFROMPOINT,0,b);
+   if(!HIWORD(hit)&&LOWORD(hit)<SendMessageW(w,LB_GETCOUNT,0,0)){
+     SetFocus(w);SendMessageW(w,LB_SETCURSEL,LOWORD(hit),0);
+     SetCapture(w);return 0;
+   }
+ }
+ if(msg==WM_MOUSEMOVE&&GetCapture()==w){
+   RECT r{};GetClientRect(w,&r);int y=short(HIWORD(b));
+   if(y<0||y>=r.bottom)SendMessageW(w,WM_VSCROLL,y<0?SB_LINEUP:SB_LINEDOWN,0);
+   return 0;
+ }
+ if(msg==WM_LBUTTONUP&&GetCapture()==w){
+   int from=SendMessageW(w,LB_GETCURSEL,0,0);
+   auto hit=SendMessageW(w,LB_ITEMFROMPOINT,0,b);ReleaseCapture();
+   if(!HIWORD(hit))moveDefault(w,from,LOWORD(hit));
+   return 0;
+ }
+ return DefSubclassProc(w,msg,key,b);
+}
+void settingsSwitch(int id,S text,bool value,int y){
+ auto box=control(id,L"BUTTON",text,316,y,696,38,BS_AUTOCHECKBOX|WS_TABSTOP);
+ SetWindowSubclass(box,visuals::buttonProc,822,1);
+ send(id,BM_SETCHECK,value?BST_CHECKED:BST_UNCHECKED);
+}
+void profileDefaults(bool wall){
+ label(L"Choose the steps shown by Next in new profiles. All actions stay available in the sidebar.",316,150,695,46);
+ control(620,L"COMBOBOX",L"",316,199,362,335,CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL);
+ for(auto group:categoryNames)send(620,CB_ADDSTRING,0,(LPARAM)group);
+ send(620,CB_ADDSTRING,0,(LPARAM)L"Guided step order");
+ send(620,CB_SETCURSEL,defaultsGroup);
+ button(622,L"Reset step defaults",802,194,210);
+ if(defaultsGroup==groupCount){
+   label(L"Drag a step or use Alt + Up / Down. Conditions and delays always come just before Review.",316,244,691,48);
+   auto list=control(621,L"LISTBOX",L"",316,294,691,244,WS_TABSTOP|WS_VSCROLL|LBS_NOINTEGRALHEIGHT|WS_BORDER);
+   SetWindowSubclass(list,orderProc,621,0);fillOrder(list,0);
+   if(movableSteps(order,wall).empty())label(L"No movable steps enabled.",330,545,630);
+   return;
+ }
+ if(defaultsGroup==groupFor(Wallpaper)&&!wall){
+   label(L"Enable Wallpaper Engine under Integrations to include this step.",316,267,686,50);return;
+ }
+ int y=243;
+ for(int entry:order){
+   int k=abs(entry);if(groupFor(k)!=defaultsGroup)continue;
+   settingsSwitch(700+k,title(k),entry>0,y);
+   label(featureInfo(k).help,327,y+39,680,33,4);
+   y+=73;
+ }
+}
+void savePreference(const Preferences& v){
+ if(!savePrefs(v))info(L"Could not save settings.",host);
+ else PostMessageW(trayWindow(),optionsChanged,0,0);
+ render();
+}
+bool settingsCommand(int id,int code){
+ if(section==3){
+   if(id==620&&code==CBN_SELCHANGE){
+     int value=send(620,CB_GETCURSEL);
+     if(value>=0&&value<=groupCount){defaultsGroup=value;render();SetFocus(GetDlgItem(host,620));}
+     return true;
+   }
+   if(id==622){
+     if(ask(host,L"Reset the guided steps and their order? Your saved profiles will stay unchanged.")){
+       storeOrder(defaultOrder());render();
+     }
+     return true;
+   }
+   if(id>700&&id<700+EndFeature&&code==BN_CLICKED){
+     auto next=order;
+     for(int& entry:next)if(abs(entry)==id-700)entry=checked(id)?id-700:700-id;
+     if(!storeOrder(next))render();
+     return true;
+   }
+ }
+ if(section==4&&(id==630||id==631)&&code==CBN_SELCHANGE){
+   auto v=preferences();int row=send(id,CB_GETCURSEL);
+   if(row>=0&&row<=int(profiles.size())){
+     (id==630?v.connected:v.disconnected)=row?profiles[row-1].name:S();
+     savePreference(v);SetFocus(GetDlgItem(host,id));
+   }
+   return true;
+ }
+ if(section==5&&(id==632||id==633)){
+   auto v=preferences();
+   if(id==633)v.engine.clear();
+   else{
+     auto file=choose(host);if(file.empty())return true;
+     if(_wcsicmp(leaf(file).c_str(),L"wallpaper32.exe")&&_wcsicmp(leaf(file).c_str(),L"wallpaper64.exe")){
+       info(L"Choose wallpaper32.exe or wallpaper64.exe.",host);return true;
+     }
+     v.engine=file;
+   }
+   savePreference(v);return true;
+ }
+ return false;
+}
+
 void settingsPage(){
  const wchar_t* names[]={L"General",L"Profile defaults",L"Steam & controllers",L"Integrations",L"Backups & imports",L"Help & diagnostics"};
  for(int i=0;i<6;i++)button(530+i,names[i],19,91+i*49,238);
  label(names[section-2],316,98,670,45,1);
  auto v=preferences();
- auto check=[](int id,S text,bool value,int y){
-   auto box=control(id,L"BUTTON",text,316,y,696,38,BS_AUTOCHECKBOX|WS_TABSTOP);
-   SetWindowSubclass(box,visuals::buttonProc,822,1);
-   send(id,BM_SETCHECK,value?BST_CHECKED:BST_UNCHECKED);
- };
+ auto check=settingsSwitch;
  switch(section){
  case 2:
    label(L"Appearance",316,171,500,28,2);
@@ -176,17 +342,30 @@ void settingsPage(){
    label(L"Display safety",316,430,500,28,2);
    check(543,L"Confirm display changes before keeping them",v.confirm,462);
    check(544,L"Wait for displays to stabilize before continuing",v.stabilize,505);break;
- case 3:
-   label(L"Choose which actions appear when creating profiles. Drag to reorder them.",316,173,675,56);
-   button(82,L"Choose features...",316,240,210);break;
- case 4:
-   check(545,L"Close Steam Big Picture when switching to Leave unchanged",v.steam,175);
-   label(L"Choose profiles for Steam Controller connections and disconnections.",316,252,670,53);
-   button(547,L"Controller options...",316,309,225);break;
+ case 3:profileDefaults(v.wall);break;
+ case 4:{
+   check(545,L"Close Steam Big Picture when switching to Leave unchanged",v.steam,170);
+   label(L"Steam Controller",316,239,650,27,2);
+   check(547,L"Detect Steam Controller connections",v.puck,270);
+   for(int id:{630,631}){
+     int y=id==630?340:425;
+     label(id==630?L"When connected, switch to":L"When disconnected, switch to",316,y,670);
+     auto box=control(id,L"COMBOBOX",L"",316,y+28,495,245,CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL);
+     send(id,CB_ADDSTRING,0,(LPARAM)L"None");
+     for(auto&p:profiles)send(id,CB_ADDSTRING,0,(LPARAM)p.name.c_str());
+     send(id,CB_SETCURSEL,named(profiles,id==630?v.connected:v.disconnected)+1);
+     EnableWindow(box,v.puck);
+   }
+   break;
+ }
  case 5:
    check(546,L"Enable Wallpaper Engine actions",v.wall,175);
-   button(547,L"Installation options...",316,244,230);
-   button(87,L"Stream Deck shortcut...",316,301,230);break;
+   label(L"Wallpaper Engine installation",316,245,660,25,2);
+   control(634,L"EDIT",v.engine.empty()?L"Auto-detect installation":v.engine,316,281,685,30,ES_READONLY|ES_AUTOHSCROLL|WS_BORDER|WS_TABSTOP);
+   button(632,L"Browse...",316,330,155);button(633,L"Use auto-detection",484,330,205);
+   EnableWindow(GetDlgItem(host,632),v.wall);EnableWindow(GetDlgItem(host,633),v.wall&&!v.engine.empty());
+   label(L"Stream Deck",316,421,660,26,2);
+   button(87,L"Create shortcut...",316,456,230);break;
  case 6:
    label(L"Profiles",316,173,660,26,2);
    button(11,L"Import profile",316,212,210);button(15,L"Export selected",539,212,210);
@@ -199,7 +378,7 @@ void settingsPage(){
    button(549,L"View local log",316,317,193);button(85,L"About",527,317,172);
    button(600,L"Report bugs/request features",316,386,307);break;
  }
- label(L"Changes are saved immediately.",316,565,625,29,0,71);
+ label(L"Changes are saved immediately.",316,590,625,29,0,71);
  button(19,L"Check for updates",316,634,203);button(501,L"Done",905,634,119);
 }
 void shortcutsPage(){
@@ -234,8 +413,7 @@ void addPage(){
  label(L"Choose a category or search for a setting. Enable Wallpaper Engine in Settings to use it here.",23,201,225,142);
  label(L"Add an action",316,94,655,42,1);
  searchField(316,155,690);listBox(514,316,207,698,386,60);
- const wchar_t* groups[]={L"Displays",L"Sound & devices",L"Apps & windows",L"Wallpaper Engine",L"Gaming & media",L"Windows & power",L"Automatic switching",L"Advanced"};
- for(int i=0;i<8;i++)control(560+i,L"BUTTON",groups[i],316+i%2*355,207+i/2*98,341,84,BS_OWNERDRAW|WS_TABSTOP,2);
+ for(int i=0;i<8;i++)control(560+i,L"BUTTON",categoryNames[i],316+i%2*355,207+i/2*98,341,84,BS_OWNERDRAW|WS_TABSTOP,2);
  EnableWindow(GetDlgItem(host,563),preferences().wall);
  button(553,L"Back",316,634,114);button(554,L"Configure",846,634,162);populate(514);
 }
@@ -246,5 +424,5 @@ void overflow(){
  button(90,L"Duplicate profile",316,205,223);button(15,L"Export profile",555,205,223);
  button(87,L"Stream Deck shortcut",316,262,223);button(16,L"Delete profile",555,262,223);
  EnableWindow(GetDlgItem(host,16),selected!=0);
- button(82,L"Choose features...",316,354,223);button(534,L"Backups & imports",555,354,223);
+ button(531,L"Profile defaults",316,354,223);button(534,L"Backups & imports",555,354,223);
 }

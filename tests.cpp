@@ -1,6 +1,7 @@
 #include "client_paths.h"
 #include "safety.h"
 #include "actions.h"
+#include "categories.h"
 #include "edit_scroll.h"
 #include "import_preview.h"
 #include "profiles.h"
@@ -233,7 +234,39 @@ void beta92(){
   assert(selectUpdate("["+stable+"]",{0,9,3},r)&&r.tag=="v1.0.0");
   assert(!selectUpdate("["+beta,{0,9,2},r));
 }
+void testProfileCategories(){
+  const auto order=defaultOrder();
+  auto all=[](int){return true;};
+  set<int> open;
+  auto folded=groupedRows(order,true,false,open,false,all);
+  assert(folded.size()==groupCount+2&&folded.front()==Basics&&folded.back()==Review);
+  for(int group=0;group<groupCount;group++){
+    open.insert(group);
+    auto single=groupedRows(order,true,true,{group},false,all);
+    assert(count(single.begin(),single.end(),-group-1)==1);
+    int n=0;
+    for(int k:single)if(k>Basics){assert(groupFor(k)==group);++n;}
+    assert(n>0&&n<=5);
+  }
+  auto expanded=groupedRows(order,true,true,open,false,all);
+  assert(!count(expanded.begin(),expanded.end(),Review));
+  for(int k:order)assert(count(expanded.begin(),expanded.end(),abs(k))==1);
+  auto search=groupedRows(order,true,true,{},true,[](int k){return k==Taskbar;});
+  assert((search==vector<int>{-1-groupFor(Taskbar),Taskbar}));
+  auto noWall=groupedRows(order,false,false,open,false,all);
+  assert(!count(noWall.begin(),noWall.end(),Wallpaper));
+  assert(!count(noWall.begin(),noWall.end(),-groupFor(Wallpaper)-1));
+  auto moved=reposition(order,Apps,Displays);
+  assert(validOrder(moved)&&movableSteps(moved,true).front()==Apps);
+  assert(movableSteps(reposition(moved,Apps,Steam),true)[4]==Apps);
+  assert(reposition(order,Apps,Taskbar)==order);
+  Profile profile;Option bar;bar.kind=Taskbar;bar.target=L"desk";profile.options.push_back(bar);
+  auto steps=stepsFor(moved,profile,false);
+  assert(steps[1]==Apps&&steps[steps.size()-2]==Delay&&steps.back()==Review);
+  assert(count(steps.begin(),steps.end(),Taskbar)==1);
+}
 int main() {
+  testProfileCategories();
   {
     Backup old,parsed;old.profiles={Profile{}};
     auto text=backupText(old);
@@ -491,5 +524,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "1.0.0 RC1 Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "1.0.0 RC2 category navigation, step ordering, Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

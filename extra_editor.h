@@ -15,7 +15,7 @@ S fileDialog(LPCWSTR filter,S suffix,bool saving=false){
 }
 void deckLink(){
  auto&p=profiles[selected];
- if(!uses(p,Deck)){info(L"Enable Stream Deck in Choose features, then add it to this profile and save.",host);return;}
+ if(!uses(p,Deck)){info(L"Add a Stream Deck shortcut under Gaming & media in this profile and save.",host);return;}
  S path=fileDialog(L"Windows shortcut\0*.lnk\0",L"lnk",true);
  if(path.empty())return;
  // Use hexadecimal UTF-16 so punctuation in a profile name cannot alter arguments.
@@ -66,7 +66,7 @@ void extraStep(){
  case Rgb:hint=L"Choose OpenRGB.exe, then an OpenRGB .orp lighting profile. Requires a separate OpenRGB installation.";add=L"Choose OpenRGB...";break;
  case Schedule:hint=L"Apply this profile daily at the chosen local time while DisplayProfile MAX is running. Times use the 24-hour clock.";control(102,DATETIMEPICK_CLASSW,L"",36,184,190,31,WS_TABSTOP|DTS_TIMEFORMAT);send(102,DTM_SETFORMATW,0,(LPARAM)L"HH:mm");break;
  case Brightness:hint=L"Set brightness on an external monitor. DDC/CI must be enabled on the monitor.";break;
- case Deck:hint=L"Allow this profile to be launched by a Stream Deck button. After saving, select Edit > Create Stream Deck shortcut.";add=L"Enable shortcut";break;
+ case Deck:hint=L"Allow this profile to be launched by a Stream Deck button. After saving, select Settings > Integrations > Create shortcut.";add=L"Enable shortcut";break;
  case Cycle:hint=L"Include this profile in the cycle. Press Ctrl + Shift + F9 to advance through included profiles in list order.";add=L"Include in cycle";break;
  case ScreenTime:case Temporary:
    hint=page==ScreenTime?L"Minutes before idle displays turn off on AC and battery. Enter 0 for Never. Remove the setting to leave Windows unchanged.":L"Restore the previous settings after 1 to 1440 minutes. Applying another profile cancels this timer.";

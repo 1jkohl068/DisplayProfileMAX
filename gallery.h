@@ -40,7 +40,7 @@ struct Browser{
  void show(HWND w){
    int count=int(filtered.size());
    EnableWindow(GetDlgItem(w,145),selected>=0&&SendDlgItemMessageW(w,141,CB_GETCURSEL,0,0)!=CB_ERR);
-   S msg=all.empty()?L"No installed projects found. Check the Wallpaper Engine path in Options.":!count?L"No matches":
+   S msg=all.empty()?L"No installed projects found. Check the Wallpaper Engine path in Settings > Integrations.":!count?L"No matches":
           to_wstring(start+1)+L" - "+to_wstring(min(count,start+6))+L" of "+to_wstring(count);
    SetDlgItemTextW(w,202,msg.c_str());
    EnableWindow(GetDlgItem(w,203),start>0);EnableWindow(GetDlgItem(w,204),start+6<count);

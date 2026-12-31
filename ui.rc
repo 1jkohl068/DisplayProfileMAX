@@ -2,8 +2,8 @@
 #include <commctrl.h>
 1 ICON "displayprofilemax.ico"
 1 VERSIONINFO
- FILEVERSION 1,0,0,1
- PRODUCTVERSION 1,0,0,1
+ FILEVERSION 1,0,0,2
+ PRODUCTVERSION 1,0,0,2
  FILEOS 0x40004
  FILETYPE 1
 BEGIN
@@ -13,8 +13,8 @@ BEGIN
  BEGIN
  VALUE "FileDescription","DisplayProfile MAX"
  VALUE "ProductName","DisplayProfile MAX"
- VALUE "ProductVersion","1.0.0 RC1"
- VALUE "FileVersion","1.0.0.1"
+ VALUE "ProductVersion","1.0.0 RC2"
+ VALUE "FileVersion","1.0.0.2"
  END
  END
  BLOCK "VarFileInfo"
@@ -83,49 +83,6 @@ PUSHBUTTON "Default",108,14,243,64,23
 PUSHBUTTON "Clear",109,85,243,60,23
 PUSHBUTTON "Close",IDCANCEL,206,243,68,23
 DEFPUSHBUTTON "Save shortcut",IDOK,281,243,83,23
-END
-
-17 DIALOGEX 0,0,368,323
-STYLE DS_CENTER | DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_POPUP
-CAPTION "Choose features"
-FONT 10,"Segoe UI"
-BEGIN
-LTEXT "Drag rows or use Alt + Up / Down to reorder steps.",200,12,10,342,18
-CONTROL "",201,"SysListView32",WS_TABSTOP | WS_BORDER | LVS_REPORT | LVS_NOCOLUMNHEADER | LVS_SINGLESEL | LVS_SHOWSELALWAYS,12,32,344,217
-PUSHBUTTON "Defaults",204,12,289,70,22
-LTEXT "Existing actions are kept. Conditions and delays always come just before Review.",205,12,255,343,28
-PUSHBUTTON "Cancel",IDCANCEL,212,289,66,22
-DEFPUSHBUTTON "Save",IDOK,286,289,69,22
-END
-
-18 DIALOGEX 0,0,366,428
-STYLE DS_CENTER | DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_POPUP
-CAPTION "DisplayProfile MAX   /   Options"
-FONT 9,"Segoe UI"
-BEGIN
-GROUPBOX "Profile switching",200,12,4,342,91
-AUTOCHECKBOX "Dark mode for DisplayProfile MAX",114,23,76,319,15
-AUTOCHECKBOX "Press the active profile's shortcut to return to Default",102,23,20,320,17
-AUTOCHECKBOX "Show profiles in the tray menu",103,23,39,320,17
-AUTOCHECKBOX "Ask me to confirm display layout changes",104,23,58,320,17
-GROUPBOX "Steam",201,12,98,342,165
-AUTOCHECKBOX "Automatically close Steam Big Picture",101,23,112,320,17
-LTEXT "Applies when switching from Open Big Picture to Leave unchanged.",202,35,131,303,23
-AUTOCHECKBOX "Detect Steam Controller (2026 Puck)",105,23,154,320,17
-LTEXT "When Steam Controller is connected, switch to...",203,23,175,320,13
-COMBOBOX 107,23,189,318,110,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-LTEXT "When Steam Controller is disconnected, switch to...",204,23,216,322,13
-COMBOBOX 108,23,230,318,105,CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-GROUPBOX "Wallpaper Engine",205,12,270,342,65
-AUTOCHECKBOX "Enable Wallpaper Engine in Choose features",106,23,283,318,17
-EDITTEXT 109,23,304,245,19,ES_AUTOHSCROLL | ES_READONLY
-PUSHBUTTON "Browse...",110,275,303,66,21
-GROUPBOX "Display safety and diagnostics",206,12,340,342,51
-AUTOCHECKBOX "Display stabilization (wait before continuing)",111,23,351,320,17
-AUTOCHECKBOX "Keep a local diagnostic log",112,23,370,210,17
-PUSHBUTTON "View log...",113,266,367,75,19
-PUSHBUTTON "Cancel",IDCANCEL,206,397,70,22
-DEFPUSHBUTTON "Save",IDOK,284,397,70,22
 END
 
 31 DIALOGEX 0,0,326,143

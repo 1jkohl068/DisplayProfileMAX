@@ -4,19 +4,19 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 
 **Windows 11 x64** · [Downloads](https://github.com/1jkohl068/DisplayProfileMAX/releases) · [Source license](LICENSE)
 
-**[Download DisplayProfile MAX 1.0.0 RC1](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v1.0.0-rc.1)** for Windows 11 x64. Exit any previous tray process before installing.
+**[Download DisplayProfile MAX 1.0.0 RC2](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v1.0.0-rc.2)** for Windows 11 x64. Exit any previous tray process before installing.
 
-[Full RC1 changelog](RELEASE-1.0.0-rc.1.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
+[Full RC2 changelog](RELEASE-1.0.0-rc.2.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
 
-**Upgrading from beta?** Save a backup, exit the tray app and download RC1 manually. Beta updaters cannot recognize release candidate tags. [RC1 testing checklist](PREVIEW.md)
+**Upgrading from RC1?** Choose **Settings → Check for updates**. **Upgrading from beta?** Save a backup, exit the tray app and download RC2 manually. Beta updaters cannot recognize release candidate tags. [RC2 testing checklist](PREVIEW.md)
 
-**[Download the portable ZIP](https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v1.0.0-rc.1/DisplayProfileMAX-1.0.0-RC1-portable-win64.zip)** · Extract everything into a writable folder and open **DisplayProfileMAX.exe**. Keep both programs and **Portable.txt** together. No setup or administrator rights are needed to run the app. Profiles and settings stay in the adjacent **Data** folder. To move profiles from an installation, use Edit → Back up settings, exit the installed tray app and use Edit → Restore backup in the portable copy. Portable mode ignores sign-in registration and does not register file associations. Keep a private copy of your Data folder before moving or updating.
+**[Download the portable ZIP](https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v1.0.0-rc.2/DisplayProfileMAX-1.0.0-RC2-portable-win64.zip)** · Extract everything into a writable folder and open **DisplayProfileMAX.exe**. Keep both programs and **Portable.txt** together. No setup or administrator rights are needed to run the app. Profiles and settings stay in the adjacent **Data** folder. To move profiles from an installation, use Edit → Back up settings, exit the installed tray app and use Edit → Restore backup in the portable copy. Portable mode ignores sign-in registration and does not register file associations. Keep a private copy of your Data folder before moving or updating.
 
 [Verify downloads and rebuild](BUILDING.md) · [Windows permissions](PERMISSIONS.md) · [Report a security issue](SECURITY.md)
 
 ## Features
 
-- **Quick editing** — select a profile, then click a listed action or choose Edit profile. Use the searchable sidebar to move between settings. Save or save and apply from any editing page.
+- **Quick editing** — select a profile, then click a listed action or choose Edit profile. Expand a category on the right or search by action, description or category. Checkmarks show which actions are configured. Save or save and apply from any editing page.
 - **Appearance** — Settings → General changes the editor, prompts and tray menus between light and dark. Windows controls its own file pickers and notifications.
 - **Taskbar visibility** — Add action → Apps & windows lets you choose Hide, Show or Leave unchanged for each existing Windows taskbar. Undo, reset and normal tray exit attempt to restore affected bars. Windows can recreate them after display changes.
 
@@ -24,7 +24,7 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 - **Profile management** — duplicate an existing profile or back up and restore all settings under Settings → Backups & imports. Only restore your own trusted `.dpbackup` files. They can include executable paths, URLs and automatic script actions.
 - **Steam Controller** — enable detection in Settings and select profiles for connection and disconnection through the 2026 Puck. Each selection starts at None.
 
-- **Profile builder** — choose your steps, drag them into order or use Alt + Up / Down. Review every change before saving. Apply immediately is optional.
+- **Profile builder** — use Settings → Profile defaults to choose your steps. Choose Guided step order and drag a step or use Alt + Up / Down. Review every change before saving. Apply immediately is optional.
 - **Displays** — select connected screens, turn others off and choose the primary monitor. DisplayProfile MAX uses local positions and display modes. Changed layouts have a 15-second confirmation timer by default. Re-enable it in Settings after choosing Don’t show this again.
 - **Bluetooth and sound** — reconnect a paired device and switch playback and communications output.
 - **Explorer protection** — built-in close actions check the Windows desktop and taskbar process IDs. DisplayProfile MAX never automatically relaunches Explorer.
@@ -37,7 +37,9 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 
 ### Optional steps
 
-Streaming mode, screen timeout and action delays are visible by default and do nothing until configured. The other steps in this table start unchecked. Click **Choose features...** on the Profiles screen. Hover over a **?** for help. Check the steps you want and arrange them in the order you prefer. Conditions and delays appear just before Review. When you edit a profile, its existing settings stay visible even if you hid those steps for new profiles.
+**Settings → Profile defaults** lets you toggle guided steps by category. Streaming mode, screen timeout and action delays are included initially. Each stays inactive until configured. Conditions and delays appear just before Review. Changing the guided steps leaves your profiles intact.
+
+Expand any category on the right while creating or editing a profile to choose another action. **Settings → Integrations** controls whether Wallpaper Engine appears. **Settings → Steam & controllers** contains the connection and disconnection profile assignments.
 
 | Step | What you can do |
 | --- | --- |
@@ -83,7 +85,7 @@ These are earlier idle observations supplied by the project owner, not benchmark
 - **Local storage.** The wallpaper picker reads local Steam library locations, project metadata and preview images.  Profiles, shortcuts, builder preferences, display settings and the startup snapshot live under `%LOCALAPPDATA%\DisplayProfileMAXData`. Exports are readable files that may include your Windows username in paths, device identifiers, app names and script locations. Review them before sharing.
 - **Windows access.** DisplayProfile MAX queries displays, paired devices, audio endpoints, running apps, window information and power plans for the features you use. It can change settings, launch or close programs and move windows. Do not disturb uses Windows UI Automation to find the Settings toggle.
 - **Input.** Windows registers global shortcuts. DisplayProfile MAX does not record what you type, capture screen contents, record audio or video, or read browser history. XInput button checks require a saved controller rule. Optional Steam Controller detection listens for Valve HID connection and state reports without storing button history.
-- **Local diagnostic log.** Enabled by default in RC1. Open **Settings → Help & diagnostics → View local log** to review timestamps, profile indexes, actions, display configuration requests, process IDs, results, switch duration, Windows build, architecture, logical CPU count, graphics vendor, display count, system DPI, RAM load and tray/editor memory usage. No full app paths, script contents or streaming URLs are logged. The current and previous logs are each limited to 1 MiB in the data folder. Disable logging in Settings and exit the tray app before deleting `diagnostics.log` and `diagnostics.log.old`. A separate display interruption marker supports stabilization even with logging off. Review logs before sharing.
+- **Local diagnostic log.** Enabled by default in RC2. Open **Settings → Help & diagnostics → View local log** to review timestamps, profile indexes, actions, display configuration requests, process IDs, results, switch duration, Windows build, architecture, logical CPU count, graphics vendor, display count, system DPI, RAM load and tray/editor memory usage. No full app paths, script contents or streaming URLs are logged. The current and previous logs are each limited to 1 MiB in the data folder. Disable logging in Settings and exit the tray app before deleting `diagnostics.log` and `diagnostics.log.old`. A separate display interruption marker supports stabilization even with logging off. Review logs before sharing.
 - **Network.** There is no account, analytics, telemetry or cloud profile sync. **Settings → Check for updates** contacts GitHub, which receives standard connection information including your IP address. Downloads require your approval. DisplayProfile MAX does not upload profiles or process lists. Apps, scripts and external tools you run have their own access and network behavior.
 - **Trust.** Only import profiles you trust. Review executable paths before applying one. Imports strip scripts, custom browser executables, Wallpaper Engine commands, chains, RGB commands, automatic triggers, controller shortcuts, cycling and Stream Deck activation. Force rules become window-only close requests. Locally configured scripts can access anything your account can access.
 
@@ -139,7 +141,7 @@ DisplayProfile MAX rejects duplicate combinations, reserved keys and plain typin
 
 ## Updates
 
-Choose **Settings → Check for updates**. RC1 checks for newer 1.0.0 candidates and stable releases. Stable versions check only stable releases. This contacts GitHub for [1jkohl068/DisplayProfileMAX](https://github.com/1jkohl068/DisplayProfileMAX/releases). No scheduled checks run in the tray. Portable copies offer to open the release page for a new ZIP. Exit the tray app and update both executables together, preserving Portable.txt and Data. For installed copies, if you approve a newer build, DisplayProfile MAX downloads the installer over HTTPS, checks the SHA-256 digest provided by GitHub, opens setup and requests that the tray app exit. Choose **Update** in setup. If the tray is busy, finish the switch and exit from its menu first. A cancelled setup leaves the installed version in place. Reopen it from Start.
+Choose **Settings → Check for updates**. RC2 checks for newer 1.0.0 candidates and stable releases. Stable versions check only stable releases. This contacts GitHub for [1jkohl068/DisplayProfileMAX](https://github.com/1jkohl068/DisplayProfileMAX/releases). No scheduled checks run in the tray. Portable copies offer to open the release page for a new ZIP. Exit the tray app and update both executables together, preserving Portable.txt and Data. For installed copies, if you approve a newer build, DisplayProfile MAX downloads the installer over HTTPS, checks the SHA-256 digest provided by GitHub, opens setup and requests that the tray app exit. Choose **Update** in setup. If the tray is busy, finish the switch and exit from its menu first. A cancelled setup leaves the installed version in place. Reopen it from Start.
 
 After a successful update, the installer opens the editor in front and starts the tray core. It does not leave the editor permanently on top.
 
