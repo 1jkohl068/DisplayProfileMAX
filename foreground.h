@@ -68,7 +68,7 @@ inline void focus(const S&file,const appswitch::Snapshot&scan,const set<DWORD>&i
    }
  };
  update(scan);
- safety::log(L"Request foreground "+leaf(file));
+ safety::log(L"Request foreground");
  if(target.steam){
    if(restore(target))return;
    for(auto&[pid,path]:target.paths)if(appswitch::equal(path,client))AllowSetForegroundWindow(pid);

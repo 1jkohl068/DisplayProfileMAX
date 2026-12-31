@@ -55,8 +55,15 @@ void updateWallpaperControls(){
  bool local=index==0||index==5;
  EnableWindow(GetDlgItem(parentFor(141),141),local&&!targets.empty());
  EnableWindow(GetDlgItem(parentFor(145),145),!local||!targets.empty());
- SetDlgItemTextW(parentFor(145),145,index?L"Add action":L"Choose wallpaper...");
- SetDlgItemTextW(parentFor(142),142,!local?L"This command affects all displays.":targets.empty()?L"No display available. Select displays in this profile first.":index?L"Remove the wallpaper from the selected display.":L"Click a thumbnail to add it to the selected display.");
+ SetDlgItemTextW(parentFor(145),145,index?L"Add action":L"Use wallpaper");
+ SetDlgItemTextW(parentFor(142),142,!local?L"This command affects all displays.":targets.empty()?L"No display available. Select displays in this profile first.":index?L"Remove the wallpaper from the selected display.":L"Select a thumbnail, then choose Use wallpaper.");
+ for(int id:{201,202,203,204,210,211,212,213,214,215})ShowWindow(GetDlgItem(host,id),index?SW_HIDE:SW_SHOW);
+ if(!index){
+   if(!walls::gallery){
+     walls::gallery=make_unique<walls::Browser>();walls::gallery->open();walls::gallery->filter();
+   }else walls::gallery->show(host);
+ }
+
 }
 void wizard9(){
  auto o=optionOf(draft,page);
@@ -104,13 +111,16 @@ void wizard9(){
        targets.emplace_back(d.id,name);
      }
    }else for(auto&m:detect())if(m.active)targets.emplace_back(m.screen.id,m.screen.label);
-   label(L"Action",36,103,268,23,2);
-   label(L"Display",313,103,357,23,2);
-   combo(140,36,130,262,choices,L"0");
-   combo(141,313,130,360,targets,targets.empty()?S():targets.front().first);
-   label(L"",36,174,632,45,0,142);
-   button(145,L"Choose wallpaper...",36,221,230);button(146,L"Delete action",511,221,162);
-   control(147,L"LISTBOX",L"",36,273,637,139,WS_BORDER|LBS_NOINTEGRALHEIGHT|WS_TABSTOP|WS_VSCROLL|WS_HSCROLL);
+   combo(141,36,105,212,targets,targets.empty()?S():targets.front().first);
+   combo(140,257,105,185,choices,L"0");
+   control(201,L"EDIT",L"",451,105,222,28,ES_AUTOHSCROLL|WS_TABSTOP|WS_BORDER);
+   send(201,EM_SETCUEBANNER,TRUE,(LPARAM)L"Search wallpapers");
+   label(L"",36,145,635,25,0,142);
+   for(int i=0;i<6;i++)control(210+i,L"BUTTON",L"",36+i%3*215,174+i/3*104,206,98,BS_OWNERDRAW|WS_TABSTOP);
+   label(L"",36,395,303,41,0,202);
+   button(203,L"Previous",346,384,91);button(204,L"Next",445,384,70);
+   button(145,L"Use wallpaper",523,384,150);button(146,L"Delete action",523,448,150);
+   control(147,L"LISTBOX",L"",36,433,480,80,WS_BORDER|LBS_NOINTEGRALHEIGHT|WS_TABSTOP|WS_VSCROLL|WS_HSCROLL);
    optionRows.clear();
    for(int i=0;i<int(draft.options.size());i++)if(draft.options[i].kind==Wallpaper){
      optionRows.push_back(i);send(147,LB_ADDSTRING,0,(LPARAM)describe(draft.options[i]).c_str());
@@ -160,6 +170,7 @@ void command9(int id,int code){
      for(auto&m:list)AppendMenuW(menu,MF_STRING,++i,m.screen.label.c_str());
      if(!i)info(L"No displays were detected.",host);
      RECT r;GetWindowRect(GetDlgItem(parentFor(134),134),&r);
+     appearance::MenuStyle menuStyle(menu);
      int k=TrackPopupMenu(menu,TPM_RETURNCMD,r.left,r.bottom,0,host,nullptr);
      DestroyMenu(menu);if(k>0)value=list[k-1].screen.id;
    }
@@ -174,7 +185,8 @@ void command9(int id,int code){
      int j=send(141,CB_GETCURSEL);if(j<0||j>=int(targets.size()))return;
      o.n[2]=1;o.data=targets[j].first;o.label+=L" / "+targets[j].second;
      if(!n){
-       auto item=walls::chooseProject();if(item.path.empty())return;
+       if(!walls::gallery||walls::gallery->selected<0)return;
+       auto item=walls::gallery->choice;if(item.path.empty())return;
        o.target=item.path;o.label+=L" / "+item.title.substr(0,300);
      }
    }

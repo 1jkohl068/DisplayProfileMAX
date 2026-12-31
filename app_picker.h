@@ -102,6 +102,7 @@ struct AppPicker {
   }
   static INT_PTR CALLBACK dialog(HWND w, UINT m, WPARAM a, LPARAM b) {
     if (m == WM_INITDIALOG) {
+    appearance::dialog(w);
       SetWindowLongPtrW(w, DWLP_USER, b);
       auto &picker = *(AppPicker *)b;
       SetWindowTextW(w, picker.title.c_str());

@@ -74,6 +74,7 @@ struct Chooser{
   }
   static INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
     if(m==WM_INITDIALOG){
+    appearance::dialog(w);
       auto &p=*(Chooser*)b;SetWindowLongPtrW(w,DWLP_USER,b);
       p.filter();p.view=GetDlgItem(w,201);
       ListView_SetExtendedListViewStyle(p.view,LVS_EX_CHECKBOXES|LVS_EX_FULLROWSELECT|LVS_EX_DOUBLEBUFFER);
@@ -84,6 +85,11 @@ struct Chooser{
       col.cx=width;col.mask|=LVCF_FMT;col.fmt=LVCFMT_CENTER;ListView_InsertColumn(p.view,1,&col);
       p.tip=CreateWindowExW(WS_EX_TOPMOST,TOOLTIPS_CLASSW,nullptr,WS_POPUP|TTS_ALWAYSTIP|TTS_NOPREFIX,
           CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,CW_USEDEFAULT,w,nullptr,app,nullptr);
+      if(appearance::dark){
+        SetWindowTheme(p.tip,L"",L"");
+        SendMessageW(p.tip,TTM_SETTIPBKCOLOR,appearance::field,0);
+        SendMessageW(p.tip,TTM_SETTIPTEXTCOLOR,appearance::text,0);
+      }
       TOOLINFOW tool{sizeof(tool)};tool.hwnd=p.view;tool.uId=1;tool.uFlags=TTF_TRACK|TTF_ABSOLUTE;
       wchar_t initial[]=L"Help";tool.lpszText=initial;
       SendMessageW(p.tip,TTM_ADDTOOLW,0,(LPARAM)&tool);
@@ -124,30 +130,6 @@ struct Chooser{
 void chooseFeatures(){
   Chooser c{order};DialogBoxParamW(app,MAKEINTRESOURCEW(17),host,Chooser::proc,(LPARAM)&c);
 }
-void menus(){
-  HMENU bar=CreateMenu(),file=CreatePopupMenu(),edit=CreatePopupMenu();
-  if(!portable)AppendMenuW(file,MF_STRING|(startup()?MF_CHECKED:0),17,L"Start at sign-in");
-  AppendMenuW(file,MF_STRING,19,L"Check for updates");
-  AppendMenuW(file,MF_STRING,85,L"About DisplayProfile MAX");
-  AppendMenuW(file,MF_SEPARATOR,0,nullptr);
-  AppendMenuW(file,MF_STRING,18,L"Delete all profiles...");
-  AppendMenuW(file,MF_STRING,86,L"Close editor");
-  AppendMenuW(edit,MF_STRING,90,L"Duplicate profile...");
-  AppendMenuW(edit,MF_STRING,91,L"Back up settings...");
-  AppendMenuW(edit,MF_STRING,92,L"Restore backup...");
-  AppendMenuW(edit,MF_SEPARATOR,0,nullptr);
-  AppendMenuW(edit,MF_STRING,11,L"Import...");
-  AppendMenuW(edit,MF_STRING,15,L"Export...");
-  AppendMenuW(edit,MF_STRING,87,L"Create Stream Deck shortcut...");
-  AppendMenuW(edit,MF_SEPARATOR,0,nullptr);
-  AppendMenuW(edit,MF_STRING,82,L"Choose features...");
-  AppendMenuW(edit,MF_STRING,80,L"Shortcut Manager...");
-  AppendMenuW(bar,MF_POPUP,(UINT_PTR)file,L"&File");
-  AppendMenuW(bar,MF_POPUP,(UINT_PTR)edit,L"&Edit");
-  AppendMenuW(bar,MF_STRING,89,L"&Options...");
-  SetMenu(host,bar);
-}
-
 void enableOptions(HWND w){
  for(int id:{107,108,203,204})EnableWindow(GetDlgItem(w,id),IsDlgButtonChecked(w,105)==BST_CHECKED);
  for(int id:{109,110})EnableWindow(GetDlgItem(w,id),IsDlgButtonChecked(w,106)==BST_CHECKED);
@@ -155,8 +137,10 @@ void enableOptions(HWND w){
 INT_PTR CALLBACK generalOptions(HWND w,UINT m,WPARAM a,LPARAM){
  static Preferences v;
  if(m==WM_INITDIALOG){
+    appearance::dialog(w);
    v=preferences();int id=101;
    CheckDlgButton(w,111,v.stabilize?BST_CHECKED:BST_UNCHECKED);
+   CheckDlgButton(w,114,v.dark?BST_CHECKED:BST_UNCHECKED);
    CheckDlgButton(w,112,v.logging?BST_CHECKED:BST_UNCHECKED);
    for(bool b:{v.steam,v.toggle,v.tray,v.confirm,v.puck,v.wall})CheckDlgButton(w,id++,b?BST_CHECKED:BST_UNCHECKED);
    for(int i:{107,108}){
@@ -188,6 +172,7 @@ INT_PTR CALLBACK generalOptions(HWND w,UINT m,WPARAM a,LPARAM){
  bool stable=IsDlgButtonChecked(w,111)==BST_CHECKED;
  if(stable==v.stabilize)stable=preferences().stabilize;
  v.stabilize=stable;
+ v.dark=IsDlgButtonChecked(w,114)==BST_CHECKED;
  v.logging=IsDlgButtonChecked(w,112)==BST_CHECKED;
  for(bool*b:{&v.steam,&v.toggle,&v.tray,&v.confirm,&v.puck,&v.wall})*b=IsDlgButtonChecked(w,id++)==BST_CHECKED;
  auto get=[&](int control){

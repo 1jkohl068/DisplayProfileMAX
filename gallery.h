@@ -39,11 +39,12 @@ struct Browser{
  }
  void show(HWND w){
    int count=int(filtered.size());
+   EnableWindow(GetDlgItem(w,145),selected>=0&&SendDlgItemMessageW(w,141,CB_GETCURSEL,0,0)!=CB_ERR);
    S msg=all.empty()?L"No installed projects found. Check the Wallpaper Engine path in Options.":!count?L"No matches":
-          to_wstring(start+1)+L" - "+to_wstring(min(count,start+9))+L" of "+to_wstring(count);
+          to_wstring(start+1)+L" - "+to_wstring(min(count,start+6))+L" of "+to_wstring(count);
    SetDlgItemTextW(w,202,msg.c_str());
-   EnableWindow(GetDlgItem(w,203),start>0);EnableWindow(GetDlgItem(w,204),start+9<count);
-   for(int i=0;i<9;i++){
+   EnableWindow(GetDlgItem(w,203),start>0);EnableWindow(GetDlgItem(w,204),start+6<count);
+   for(int i=0;i<6;i++){
      HWND tile=GetDlgItem(w,210+i);bool valid=start+i<count;
      ShowWindow(tile,valid?SW_SHOW:SW_HIDE);
      if(valid){SetWindowTextW(tile,all[filtered[start+i]].title.c_str());InvalidateRect(tile,nullptr,TRUE);}
@@ -52,54 +53,52 @@ struct Browser{
  void drawTile(DRAWITEMSTRUCT&d){
    int i=start+int(d.CtlID)-210;if(i<0||i>=int(filtered.size()))return;
    auto&item=all[filtered[i]];auto r=d.rcItem;
-   FillRect(d.hDC,&r,GetSysColorBrush(COLOR_WINDOW));
+   FillRect(d.hDC,&r,appearance::dark?appearance::brush(true):GetSysColorBrush(COLOR_WINDOW));
    int h=r.bottom-px(27);
-   if(!item.preview.empty()){
+   error_code ec;
+   SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,muted);
+   DrawTextW(d.hDC,L"Preview unavailable",-1,&r,DT_CENTER|DT_SINGLELINE|DT_VCENTER);
+   if(token&&!item.preview.empty()&&fs::file_size(item.preview,ec)<=16*1024*1024&&!ec){
      Gdiplus::Image image(item.preview.c_str());
-     if(image.GetLastStatus()==Gdiplus::Ok&&image.GetWidth()&&image.GetHeight()){
+     if(image.GetLastStatus()==Gdiplus::Ok&&image.GetWidth()&&image.GetHeight()&&uint64_t(image.GetWidth())*image.GetHeight()<=16777216){
        Gdiplus::Graphics g(d.hDC);
        double scale=min(double(r.right)/image.GetWidth(),double(h)/image.GetHeight());
        int width=int(image.GetWidth()*scale),height=int(image.GetHeight()*scale);
+       FillRect(d.hDC,&r,appearance::dark?appearance::brush(true):GetSysColorBrush(COLOR_WINDOW));
        g.DrawImage(&image,(int(r.right)-width)/2,(h-height)/2,width,height);
      }
    }
    RECT label=r;label.top=h;InflateRect(&label,-4,0);
    SetTextColor(d.hDC,ink);SetBkMode(d.hDC,TRANSPARENT);
    DrawTextW(d.hDC,item.title.c_str(),-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
+   if(selected==i)FrameRect(d.hDC,&r,(HBRUSH)GetStockObject(GRAY_BRUSH));
    if(d.itemState&(ODS_FOCUS|ODS_SELECTED))DrawFocusRect(d.hDC,&r);
  }
- static INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b){
-   if(m==WM_INITDIALOG){
-     SetWindowLongPtrW(w,DWLP_USER,b);
-     SendDlgItemMessageW(w,201,EM_SETCUEBANNER,TRUE,(LPARAM)L"Search installed wallpapers");
-     SendMessageW(w,WM_COMMAND,MAKEWPARAM(201,EN_CHANGE),0);return TRUE;
-   }
-   auto p=(Browser*)GetWindowLongPtrW(w,DWLP_USER);if(!p)return FALSE;
-   if(m==WM_DRAWITEM){p->drawTile(*(DRAWITEMSTRUCT*)b);return TRUE;}
-   if(m==WM_CLOSE){EndDialog(w,0);return TRUE;}
-   if(m!=WM_COMMAND)return FALSE;
-   int id=LOWORD(a);
-   if(id==IDCANCEL){EndDialog(w,0);return TRUE;}
-   if(id==201&&HIWORD(a)==EN_CHANGE){
-     wchar_t query[200]{};GetDlgItemTextW(w,201,query,200);
-     p->start=0;p->filtered.clear();
-     for(size_t i=0;i<p->all.size();i++)if(!*query||StrStrIW(p->all[i].title.c_str(),query))p->filtered.push_back(i);
-   }else if(id==203)p->start=max(0,p->start-9);
-   else if(id==204&&p->start+9<int(p->filtered.size()))p->start+=9;
-   else if(id>=210&&id<=218&&p->start+id-210<int(p->filtered.size())){
-     p->choice=p->all[p->filtered[p->start+id-210]];EndDialog(w,1);return TRUE;
-   }else return FALSE;
-   p->show(w);return TRUE;
+ ULONG_PTR token=0;
+ int selected=-1;
+ ~Browser(){if(token)Gdiplus::GdiplusShutdown(token);}
+ void filter(){
+   auto query=textOf(201);
+   start=0;filtered.clear();selected=-1;
+   for(size_t i=0;i<all.size();i++)if(query.empty()||StrStrIW(all[i].title.c_str(),query.c_str()))filtered.push_back(i);
+   show(host);
+ }
+ void navigate(int id){
+   if(id==201){filter();return;}
+   if(id==203&&start>0)start=max(0,start-6);
+   if(id==204&&start+6<int(filtered.size()))start+=6;
+   if(id>=210&&id<216&&start+id-210<int(filtered.size())){
+      selected=start+id-210;choice=all[filtered[selected]];
+   }else selected=-1;
+   show(host);
+ }
+ void open(){
+   Gdiplus::GdiplusStartupInput options;
+   if(Gdiplus::GdiplusStartup(&token,&options,nullptr)!=Gdiplus::Ok){token=0;return;}
+   auto old=SetCursor(LoadCursorW(nullptr,IDC_WAIT));
+   try{scan();}catch(const std::exception&){info(L"Some wallpaper projects could not be read.",host);}
+   SetCursor(old);
  }
 };
-Project chooseProject(){
- Browser picker;
- auto old=SetCursor(LoadCursorW(nullptr,IDC_WAIT));
- picker.scan();SetCursor(old);
- Gdiplus::GdiplusStartupInput options;ULONG_PTR token=0;
- if(Gdiplus::GdiplusStartup(&token,&options,nullptr)!=Gdiplus::Ok){info(L"Could not start the thumbnail viewer.",host);return {};}
- DialogBoxParamW(app,MAKEINTRESOURCEW(19),host,Browser::proc,(LPARAM)&picker);
- Gdiplus::GdiplusShutdown(token);
- return picker.choice;
-}
+inline unique_ptr<Browser> gallery;
 }

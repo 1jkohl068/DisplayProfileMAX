@@ -94,7 +94,7 @@ LONG submit(Layout&layout,bool persist=true){
    if(i>=layout.modes.size())continue;
    const auto &src=layout.modes[i].sourceMode;
    auto rate=p.targetInfo.refreshRate;
-   log(L"Target "+to_wstring(p.targetInfo.id)+L" "+to_wstring(src.width)+L"x"+to_wstring(src.height)+
+   log(L"Display "+to_wstring(src.width)+L"x"+to_wstring(src.height)+
        L" at "+to_wstring(src.position.x)+L","+to_wstring(src.position.y)+L" Hz="+
        to_wstring(rate.Numerator)+L"/"+to_wstring(rate.Denominator)+L" rotation="+to_wstring(p.targetInfo.rotation));
  }

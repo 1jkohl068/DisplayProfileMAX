@@ -4,6 +4,7 @@
 // session baselines independent and merge only the record of touched settings.
 vector<Screen> homeScreens;
 struct Snapshot {
+ bars::State taskbars;
  vector<Screen> home;
  Layout layout;
  States modes;
@@ -45,6 +46,7 @@ struct Snapshot {
  decltype(::ranStream) ranStream{};
  ~Snapshot(){for(auto&[file,h]:launched)if(h)CloseHandle(h);}
  void exchange(){
+   swap(taskbars,bars::state);
    swap(::initialAudio,initialAudio);
    swap(::changedAudio,changedAudio);
    swap(::initialPower,initialPower);
@@ -92,6 +94,7 @@ struct Snapshot {
    ::initialBluetooth.insert(initialBluetooth.begin(),initialBluetooth.end());
    ::changedBluetooth.insert(changedBluetooth.begin(),changedBluetooth.end());
    ::panelValues.insert(panelValues.begin(),panelValues.end());
+   bars::state.merge(taskbars);
    ::changedPanels.insert(changedPanels.begin(),changedPanels.end());
    ::initialWindows.insert(initialWindows.begin(),initialWindows.end());
    ::movedWindows.insert(movedWindows.begin(),movedWindows.end());
@@ -183,6 +186,11 @@ bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
     case Sound:changedAudio[0]=true;audio(p.audio);break;
     case Apps:one.rules.push_back(p.rules[a.index]);apps(one);break;
     case Steam:steamStep();handledSteam=true;break;
+    case Taskbar:{
+      auto&o=p.options[a.index];
+      if(!bars::change(o.target,o.n[0]!=0))warn(L"Could not change taskbar on "+o.label+L". Check that this screen has its own Windows taskbar.");
+      break;
+    }
     case Temporary:minutes=p.options[a.index].n[0];break;
     case Chain:{
       if(!p.steam&&!handledSteam){steamStep();handledSteam=true;}
@@ -241,7 +249,9 @@ void activate(int i){
  captureFunctions(false);
  int minutes=0;
  auto prefs=preferences();safety::logging=prefs.logging;
+ auto startTick=GetTickCount64();
  bool ok=runProfile(i,prefs,*before,minutes);
+ if(safety::logging){safety::log(L"Switch elapsedMs="+to_wstring(GetTickCount64()-startTick));safety::sample();}
  safety::log(L"Switch completed="+to_wstring(ok)+L" warning="+to_wstring(!warning.empty())+safety::shellStatus());
  before->exchange();baseline.exchange();before->mergeChanges();
  // Cancelling the initial layout prompt or a delay before any action

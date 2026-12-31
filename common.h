@@ -14,11 +14,14 @@
 using Microsoft::WRL::ComPtr;
 HINSTANCE app;
 HWND host, popup, confirm;
+#include "appearance.h"
 void info(S msg, HWND w = nullptr) {
+  if(appearance::dark&&DialogBoxParamW(app,MAKEINTRESOURCEW(31),w,appearance::prompt,(LPARAM)msg.c_str())!=-1)return;
   MessageBoxW(w, msg.c_str(), L"DisplayProfile MAX",
               MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
 }
 bool ask(HWND w, S msg) {
+  if(appearance::dark)return DialogBoxParamW(app,MAKEINTRESOURCEW(32),w,appearance::prompt,(LPARAM)msg.c_str())==IDOK;
   return MessageBoxW(w, msg.c_str(), L"DisplayProfile MAX",
                      MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2) == IDYES;
 }
@@ -83,8 +86,18 @@ S reg(HKEY root, S sub, S value) {
     return {};
   return buf;
 }
-S choose(HWND w, bool backup = false, bool output = false) {
+S choose(HWND w, bool backup = false, bool output = false,S name={}) {
   wchar_t file[1024]{};
+  if(output){
+    for(auto &c:name)if(c<32||wcschr(L"<>:\"/\\|?*",c))c=L'_';
+    while(!name.empty()&&(name.back()=='.'||name.back()==' '))name.pop_back();
+    if(name.empty())name=L"Profile";
+    auto base=name.substr(0,name.find('.'));
+    for(auto &c:base)c=towupper(c);
+    if(base==L"CON"||base==L"NUL"||base==L"AUX"||base==L"PRN"||
+       (base.size()==4&&(base.substr(0,3)==L"COM"||base.substr(0,3)==L"LPT")&&iswdigit(base[3])))name=L"_"+name;
+    lstrcpynW(file,(name+L".dpmax").c_str(),1024);
+  }
   OPENFILENAMEW o{sizeof(o)};
   o.hwndOwner = w;
   o.lpstrFile = file;
@@ -302,12 +315,13 @@ constexpr UINT factoryMsg=WM_APP+60, getKeyMsg=WM_APP+61, changeKeyMsg=WM_APP+62
 S logPath(){return dir+L"\\diagnostics.log";}
 S optionsPath(){return dir+L"\\options.dat";}
 #include "actions.h"
+constexpr UINT undoMsg=WM_APP+161,sampleMsg=WM_APP+162;
 constexpr UINT optionsChanged=WM_APP+80,backupMsg=WM_APP+81;
 S featureFile(){return dir+L"\\builder.dat";}
 Order readOrder(){
  auto order=defaultOrder();
  if(!readData(featureFile(),&order,sizeof(order))){
-   order=defaultOrder();readData(featureFile(),order.data(),20*sizeof(int));
+   order=defaultOrder();if(!readData(featureFile(),order.data(),30*sizeof(int)))readData(featureFile(),order.data(),20*sizeof(int));
  }
  return validOrder(order)?order:defaultOrder();
 }

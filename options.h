@@ -2,7 +2,7 @@
 // IDs persist in both exported profiles and local builder preferences.
 enum Feature {Basics=1, Displays, Bluetooth, Apps, Review, Sound, Steam,
   Trigger, WindowPos, Hdr, ModeOverride, MicInput, Volume, Controller, Power,
-  Script, Rgb, Schedule, Brightness, Deck, Cycle, Quiet, Streaming, ScreenTime, Temporary, ThemeMode, NightMode, Wallpaper, DisplayEvent, Chain, Condition, Delay, EndFeature};
+  Script, Rgb, Schedule, Brightness, Deck, Cycle, Quiet, Streaming, ScreenTime, Temporary, ThemeMode, NightMode, Wallpaper, DisplayEvent, Chain, Condition, Delay, Taskbar, EndFeature};
 struct FeatureInfo {const wchar_t *name, *help;};
 inline FeatureInfo featureInfo(int kind){
  static constexpr FeatureInfo data[]={
@@ -38,7 +38,8 @@ inline FeatureInfo featureInfo(int kind){
  {L"Display detection profile switching",L"Apply this profile when a particular monitor connects or disconnects."},
  {L"Profile chaining",L"Run other profiles after this one, in the order you add them."},
  {L"Conditional actions",L"Run an action only if an app, display or power condition matches."},
- {L"Action delays",L"Wait before individual actions. This step always appears just before review."}
+ {L"Action delays",L"Wait before individual actions. This step always appears just before review."},
+ {L"Taskbar visibility",L"Hide or show an existing Windows taskbar on each display independently."}
  };
  static_assert(sizeof(data)/sizeof(*data)==EndFeature,"Add a feature title and help text");
  return data[kind>0&&kind<EndFeature?kind:0];
@@ -70,6 +71,7 @@ inline bool sensible(const Option &o){
     case Wallpaper:return (a[2]==0||(a[2]==1&&!o.data.empty()&&!a[1]&&(a[0]==0||a[0]==9)))&&a[0]>=0&&a[0]<=11&&a[1]>=0&&a[1]<=16&&
       o.target.find(L'"')==S::npos&&(a[0]>2||!o.target.empty());
     case Chain:return !o.target.empty()&&o.target.size()<=40;
+    case Taskbar:return !o.target.empty()&&(a[0]==0||a[0]==1);
     case Delay:return !o.target.empty()&&a[0]>=0&&a[0]<=3600;
     case Condition:return !o.target.empty()&&a[0]>=0&&a[0]<6&&(a[0]>=4||!o.data.empty());
     case Schedule:return a[0]>=0&&a[0]<1440;
@@ -93,6 +95,7 @@ inline S describe(const Option&o){
     case Temporary:case ScreenTime:text+=a[0]?to_wstring(a[0])+L" min":L"Never";break;
     case ThemeMode:text+=a[0]?L"Light":L"Dark";break;
     case NightMode:text+=a[0]?L"On":L"Off";break;
+    case Taskbar:text+=a[0]?L"   Show":L"   Hide";break;
     case Delay:text+=L"  "+to_wstring(a[0])+L" s";break;
     case Condition:if(!o.data.empty())text+=L"  "+o.data;break;
     case Wallpaper:if(!o.n[2])text+=L"  "+o.target+(o.data.empty()?L"":L" / "+o.data);break;
@@ -111,7 +114,7 @@ constexpr int featureCount=EndFeature-3;
 using Order=array<int,featureCount>;
 inline Order defaultOrder(){
  return {Displays,Bluetooth,Sound,Apps,Steam,-Trigger,-WindowPos,-Hdr,-ModeOverride,-MicInput,
- -Volume,-Controller,-Power,-Script,-Rgb,-Schedule,-Brightness,-Deck,-Cycle,-Quiet,Streaming,ScreenTime,-Temporary,-ThemeMode,-NightMode,-Wallpaper,-DisplayEvent,-Chain,-Condition,Delay};
+ -Volume,-Controller,-Power,-Script,-Rgb,-Schedule,-Brightness,-Deck,-Cycle,-Quiet,Streaming,ScreenTime,-Temporary,-ThemeMode,-NightMode,-Wallpaper,-DisplayEvent,-Chain,-Condition,Delay,-Taskbar};
 }
 inline bool validOrder(const Order &order){
  set<int> seen;

@@ -4,6 +4,10 @@ Devices targets,choices;
 vector<int> optionRows;
 S fileDialog(LPCWSTR filter,S suffix,bool saving=false){
  wchar_t file[1024]{};OPENFILENAMEW o{sizeof(o)};
+ if(saving&&suffix==L"dpbackup"){
+   SYSTEMTIME t{};GetLocalTime(&t);
+   swprintf(file,1024,L"DisplayProfile MAX Backup %04u-%02u-%02u %02u-%02u.dpbackup",t.wYear,t.wMonth,t.wDay,t.wHour,t.wMinute);
+ }
  o.hwndOwner=host;o.lpstrFile=file;o.nMaxFile=1024;o.lpstrFilter=filter;o.lpstrDefExt=suffix.c_str();
  o.Flags=OFN_EXPLORER|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST|(saving?OFN_OVERWRITEPROMPT:OFN_FILEMUSTEXIST);
  if(saving?GetSaveFileNameW(&o):GetOpenFileNameW(&o))return file;
@@ -34,10 +38,22 @@ BOOL CALLBACK locate(HWND w,LPARAM param){
  if(!appswitch::equal(path,pick.path))return TRUE;
  return !GetWindowRect(w,&pick.rect);
 }
+S lastBar;
+void syncBar(){
+ int i=send(100,CB_GETCURSEL);if(i<0||i>=int(targets.size()))return;
+ lastBar=targets[i].first;
+ int selected=0;
+ for(auto&o:draft.options)if(o.kind==Taskbar&&o.target==targets[i].first)selected=o.n[0]+1;
+ send(101,CB_SETCURSEL,selected);
+}
 void extraStep(){
  targets.clear();choices.clear();optionRows.clear();
  S hint,add=L"Add setting";
  switch(page){
+ case Taskbar:
+   hint=L"Choose a display, then change its taskbar. Repeat for other displays. Each display needs an existing Windows taskbar.";
+   for(auto&m:detect())targets.emplace_back(m.screen.id,m.screen.label);
+   choices={{L"2",L"Leave unchanged"},{L"0",L"Hide"},{L"1",L"Show"}};add=L"Set for display";break;
  case Trigger:hint=L"Switch to this profile when the selected program starts or exits. DisplayProfile MAX checks the running apps every two seconds.";choices={{L"0",L"On launch"},{L"1",L"On exit"}};add=L"Choose app...";break;
  case WindowPos:hint=L"Position a visible window, then select its app. DisplayProfile MAX will restore the first matching window to the saved coordinates.";add=L"Remember window...";break;
  case Hdr:hint=L"Choose a monitor and the HDR state to request when this profile runs.";break;
@@ -72,15 +88,21 @@ void extraStep(){
  if(page==Brightness||page==Volume)
    for(int i=0;i<=100;i++)choices.emplace_back(to_wstring(i),to_wstring(i)+L"%");
  label(hint,36,103,643,60);
- bool needs=page==DisplayEvent||page==Chain||page==Brightness||page==Hdr||page==ModeOverride||page==Power||page==MicInput;
+ bool needs=page==Taskbar||page==DisplayEvent||page==Chain||page==Brightness||page==Hdr||page==ModeOverride||page==Power||page==MicInput;
  if(needs){
    if(targets.empty())label(L"No eligible device or plan found. Refresh to retry.",36,164,452);
-   else combo(100,36,161,506,targets,targets.front().first);
+   else{
+     S current=targets.front().first;
+     if(page==Taskbar)for(auto&t:targets)if(t.first==lastBar)current=lastBar;
+     combo(100,36,161,506,targets,current);
+   }
    button(107,L"Refresh",550,155,125);
  }
  if(!choices.empty())combo(101,36,204,278,choices,choices.size()==101?L"50":choices.front().first);
+ if(page==Taskbar)syncBar();
  label(L"Actions in this profile",36,258,270,25,2);
- button(103,add,333,245,200);button(104,L"Remove",546,245,129);
+ if(page!=Taskbar)button(103,add,333,245,200);
+ button(104,L"Remove",546,245,129);
  EnableWindow(GetDlgItem(parentFor(103),103),!needs||!targets.empty());
  control(105,L"LISTBOX",L"",36,288,640,126,LBS_NOINTEGRALHEIGHT|WS_TABSTOP|WS_VSCROLL|WS_HSCROLL);
  for(int i=0;i<(int)draft.options.size();i++)if(draft.options[i].kind==page){
@@ -136,6 +158,10 @@ void editExtra(int id){
    o.target=choose(host);if(o.target.empty())return;
    if(_wcsicmp(leaf(o.target).c_str(),L"OpenRGB.exe")){info(L"Select OpenRGB.exe first.",host);return;}
    o.data=fileDialog(L"OpenRGB profiles\0*.orp\0",L"orp");if(o.data.empty())return;
+ }
+ if(page==Taskbar&&o.n[0]==2){
+   v.erase(remove_if(v.begin(),v.end(),[&](auto&a){return a.kind==Taskbar&&a.target==o.target;}),v.end());
+   render();return;
  }
  if(!sensible(o)){info(L"Could not save these settings. Check your selection.",host);return;}
  v.erase(remove_if(v.begin(),v.end(),[&](auto&a){

@@ -18,8 +18,10 @@ DisplayProfile MAX is a Windows desktop application. Its tray program can remain
 
 ## Local storage and diagnostics
 
-Installed copies use `%LOCALAPPDATA%\DisplayProfileMAXData`. Portable copies use the adjacent `Data` directory. The optional beta log defaults to on. It can include timestamps, profile indexes, action categories, executable names, process IDs, display modes, positions, shell status and errors. The app retains `diagnostics.log` and one rotated log, up to 1 MiB each. Use **Options → View log** to review it and clear **Keep a local diagnostic log** to stop writing. Exit the tray program before deleting logs.
+Installed copies use `%LOCALAPPDATA%\DisplayProfileMAXData`. Portable copies use the adjacent `Data` directory. The optional beta log defaults to on. It can include timestamps, profile indexes, action categories, process IDs, display modes, positions, shell status, errors, switch duration, Windows build, architecture, logical CPU count, graphics vendor, display count, system DPI, rounded physical RAM and memory load. The tray samples its own and the editor’s working set, peak working set and private bytes at events such as editor launch and profile switches. New entries omit executable names and hardware serials. Previously written entries may still include executable names. Logs stay local. The app retains `diagnostics.log` and one rotated log, up to 1 MiB each. Use **Settings → Help & diagnostics → View local log** to review it and clear **Keep a local diagnostic log** to stop writing. Exit the tray program before deleting logs.
 
 The display interruption marker operates independently of logging. A failed or interrupted display switch can enable stabilization and display a notification. This does not establish the cause of the problem.
 
 DisplayProfile MAX has no account or telemetry service. It does not upload profiles or logs automatically. Check what is inside a backup, screenshot or report before sharing. See [Security policy](SECURITY.md) for reporting concerns.
+
+Taskbar visibility uses existing Windows shell taskbar windows matched to active display paths. It does not terminate Explorer or alter the Windows auto-hide preference. Original visibility is included in the local recovery snapshot.

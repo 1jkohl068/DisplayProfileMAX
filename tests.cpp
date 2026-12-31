@@ -98,7 +98,9 @@ void beta9(){
  auto s=backupText(b);assert(parseBackup(s,tmp)&&backupText(tmp)==s);
  b.prefs.stabilize=true;b.prefs.logging=false;
  assert(parseBackup(backupText(b),tmp)&&tmp.prefs.stabilize&&!tmp.prefs.logging);
- auto legacy=s;legacy.erase(legacy.find(L"Safety1 "),S(L"Safety1 0 1 ").size());
+ b.prefs.dark=true;assert(parseBackup(backupText(b),tmp)&&tmp.prefs.dark);
+ Option bar;bar.kind=Taskbar;bar.target=L"screen";assert(sensible(bar));bar.n[0]=1;assert(sensible(bar));bar.n[0]=2;assert(!sensible(bar));
+ auto legacy=s;legacy.erase(legacy.find(L"Safety2 "),S(L"Safety2 0 0 1 ").size());
  assert(parseBackup(legacy,tmp)&&!tmp.prefs.stabilize&&tmp.prefs.logging&&tmp.prefs.connected==L"TV");
  assert(!parseBackup(s+L"oops",tmp)&&!parseBackup(s.substr(0,s.size()/2),tmp));
  auto v=b.profiles;v[0].name=L"Desk";renameChains(v,L"Default",L"Desk");assert(validChains(v));
@@ -222,6 +224,22 @@ void beta92(){
   assert(!selectUpdate("["+beta,{0,9,2},r));
 }
 int main() {
+  {
+    Backup old,parsed;old.profiles={Profile{}};
+    auto text=backupText(old);
+    text.replace(text.find(L"Safety2 0 "),10,L"Safety1 ");
+    auto last=text.find(L"-"+to_wstring(Taskbar)+L" DisplayProfileMAX");
+    assert(last!=S::npos);
+    text.erase(last,text.find(L"DisplayProfileMAX",last)-last);
+    assert(parseBackup(text,parsed)&&parsed.order==defaultOrder()&&!parsed.prefs.dark);
+    Profile p;Option bar;bar.kind=Taskbar;bar.target=L"one";bar.label=L"Left";
+    p.options.push_back(bar);bar.target=L"two";bar.label=L"Right";bar.n[0]=1;p.options.push_back(bar);
+    assert(valid({p})&&sameDraft(p,parse(serialize({p})).at(0)));
+    auto actions=actionList(p);assert(actions.size()==2&&actions[0].id!=actions[1].id);
+    auto pages=stepsFor(defaultOrder(),p);
+    assert(find(pages.begin(),pages.end(),Taskbar)!=pages.end()&&pages[pages.size()-2]==Delay);
+    assert(previewImport(p).find(L"Hide")!=S::npos&&previewImport(p).find(L"Show")!=S::npos);
+  }
   beta94();
   beta95();
   beta96();

@@ -75,7 +75,7 @@ inline bool requestExit(vector<RM_UNIQUE_PROCESS>&roots){
 }
 inline void closeRule(const Rule&r){
   auto file=r.file;
-  safety::log(S(appLabel(r.action))+L" target="+leaf(file));
+  safety::log(S(appLabel(r.action)));
   if(!allowed(file)){safety::log(L"Protected or shared target skipped");warn(L"Protected or shared application skipped: "+leaf(file));return;}
   vector<Member> candidates;
   auto scan=processes(&candidates);
@@ -111,7 +111,7 @@ inline void closeRule(const Rule&r){
   vector<ProcessRef> refs;
   vector<RM_UNIQUE_PROCESS> requests;
   for(auto&m:g.members){
-    safety::log(L"Candidate "+leaf(m.file)+L" pid="+to_wstring(m.pid));
+    safety::log(L"Candidate pid="+to_wstring(m.pid));
     refs.emplace_back(m);
     if(refs.back().alive()&&any_of(roots.begin(),roots.end(),[&](auto&x){return sameInstance(m,x);}))
       requests.push_back({m.pid,{DWORD(m.born),DWORD(m.born>>32)}});

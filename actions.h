@@ -4,17 +4,20 @@
 struct Preferences {
  bool steam=false,toggle=true,confirm=true,tray=true,puck=false,wall=false;
  S connected,disconnected,engine;
- bool stabilize=false,logging=true;
+ bool stabilize=false,logging=true,dark=false;
 };
 inline void putPrefs(wostream& out,const Preferences &v){
- out<<L"Safety1 "<<v.stabilize<<' '<<v.logging<<' '<<v.steam<<' '<<v.toggle<<' '<<v.confirm<<' '<<v.tray<<' '<<v.puck<<' '<<v.wall
+ out<<L"Safety2 "<<v.dark<<' '<<v.stabilize<<' '<<v.logging<<' '<<v.steam<<' '<<v.toggle<<' '<<v.confirm<<' '<<v.tray<<' '<<v.puck<<' '<<v.wall
     <<' '<<quoted(v.connected)<<' '<<quoted(v.disconnected)<<' '<<quoted(v.engine)<<'\n';
 }
 inline bool getPrefs(wistream& in,Preferences &v){
- v.stabilize=false;v.logging=true;
+ v.stabilize=false;v.logging=true;v.dark=false;
  in>>ws;
  if(in.peek()==L'S'){
-   S tag;if(!(in>>tag>>v.stabilize>>v.logging)||tag!=L"Safety1")return false;
+   S tag;if(!(in>>tag))return false;
+   if(tag==L"Safety2"){if(!(in>>v.dark))return false;}
+   else if(tag!=L"Safety1")return false;
+   if(!(in>>v.stabilize>>v.logging))return false;
  }
  return (in>>v.steam>>v.toggle>>v.confirm>>v.tray>>v.puck>>v.wall
     >>quoted(v.connected)>>quoted(v.disconnected)>>quoted(v.engine))&&clean(v.connected)&&clean(v.disconnected)&&clean(v.engine);
@@ -119,7 +122,11 @@ inline bool parseBackup(const S&s,Backup&b){
  wistringstream in(s);S tag;
  if(!(in>>tag>>b.startup)||tag!=L"DPMBackup1"||!getPrefs(in,b.prefs))return false;
  for(auto &k:b.keys)if(!(in>>k)||!validChord(k))return false;
- for(auto &k:b.order)if(!(in>>k))return false;
+ for(auto &k:b.order){
+   in>>ws;
+   if(&k==&b.order.back()&&in.peek()==L'D')k=-Taskbar;
+   else if(!(in>>k))return false;
+ }
  if(!b.keys[0]||!validOrder(b.order)||!in.good())return false;
  if(s.size()-size_t(in.tellg())>9000000)return false;
  b.profiles=parse(s.substr(size_t(in.tellg())));

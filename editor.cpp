@@ -10,16 +10,15 @@ Devices devices, bluetooth;
 HFONT fonts[4];
 int dpi;
 int px(int x) { return MulDiv(x, dpi, 96); }
-constexpr COLORREF ink = RGB(27, 38, 45), muted = RGB(85, 102, 112),
-                   teal = RGB(0, 103, 91), paper = RGB(248, 250, 250);
-HBRUSH bg = CreateSolidBrush(paper);
-HWND pane=nullptr;
-int shiftY=0;
-HWND parentFor(int id){return pane&&id!=30&&id!=31&&id!=94?pane:host;}
+COLORREF ink,muted,paper,side,selection;
+constexpr COLORREF teal=RGB(0,105,92);
+HBRUSH bg=(HBRUSH)GetStockObject(WHITE_BRUSH);
+int shiftX=0,shiftY=0;
+HWND parentFor(int){return host;}
 HWND control(int id, LPCWSTR type, S s, int x, int y, int width, int height,
              DWORD style = 0, int font = 0) {
   HWND w = CreateWindowExW(0, type, s.c_str(), WS_CHILD | WS_VISIBLE | style,
-                           px(x), px(y+shiftY), px(width), px(height), pane?pane:host,
+                           px(x+shiftX), px(y+shiftY), px(width), px(height), host,
                            (HMENU)(INT_PTR)id, app, nullptr);
   SendMessageW(w, WM_SETFONT, (WPARAM)fonts[font], TRUE);
   return w;
@@ -95,7 +94,11 @@ void readout(S s, int x, int y, int width, int height) {
       ES_MULTILINE | ES_READONLY | ES_AUTOVSCROLL | WS_VSCROLL | WS_TABSTOP, 0);
   SendMessageW(w, EM_SETSEL, 0, 0);
 }
+#include "accordion.h"
+#include "workspace.h"
 void details() {
+  if(section||page)return;
+  overview();
   auto &p = profiles[selected];
   SetDlgItemTextW(host, 70,
                   (p.name + (selected == 0 ? L"  (default)" : L"")).c_str());
@@ -120,59 +123,41 @@ void syncAppControls(){
    L"If Discord stays in the tray, enable force termination above.");
  send(48,BM_SETCHECK,a==CloseWithFallback?BST_CHECKED:BST_UNCHECKED);
 }
-#include "accordion.h"
 void render() {
   KillTimer(host,95);
   building = true;
   SendMessageW(host, WM_SETREDRAW, FALSE, 0);
-  pane=nullptr;shiftY=0;
+  shiftX=shiftY=0;
+  bool dark=appearance::dark=preferences().dark;
+  appearance::caption(host);
+  paper=dark?appearance::surface:RGB(255,255,255);
+  side=dark?RGB(38,40,43):RGB(245,247,247);
+  selection=dark?RGB(65,67,71):RGB(222,225,226);
+  ink=dark?appearance::text:RGB(28,38,44);
+  muted=dark?RGB(184,193,201):RGB(85,101,110);
+  bg=dark?appearance::brush():(HBRUSH)GetStockObject(WHITE_BRUSH);
   while (HWND w = GetWindow(host, GW_CHILD))
     DestroyWindow(w);
+  walls::gallery.reset();
   HWND first = nullptr;
-  if (!page) {
-    label(L"Profiles", 30, 22, 160, 44, 1);
-    label(L"Beta 0.9.6", 163, 36, 110);
-    button(82,L"Choose features...",321,24,178);
-    button(10, L"Create new profile", 513, 24, 177);
-    first = control(12, L"LISTBOX", L"", 30, 88, 242, 306,
-                    LBS_NOTIFY | LBS_OWNERDRAWFIXED | LBS_HASSTRINGS |
-                        LBS_NOINTEGRALHEIGHT | WS_TABSTOP | WS_VSCROLL);
-    send(12, LB_SETITEMHEIGHT, 0, px(56));
-    for (auto &p : profiles)
-      send(12, LB_ADDSTRING, 0, (LPARAM)p.name.c_str());
-    send(12, LB_SETCURSEL, selected);
-    label(L"", 300, 96, 385, 54, 3, 70);
-    readout(L"", 300, 156, 388, 165);
-    button(13,L"Apply",300,350,124);
-    button(14,L"Edit",437,350,114);
-    button(16,L"Delete",564,350,124);
-    details();
-    button(80,L"Shortcut Manager",30,405,200);
-    label(L"Manage profile and recovery shortcuts",250,414,425);
+  header();
+  if(section==9)addPage();
+  else if(!page&&section==1)shortcutsPage();
+  else if(!page&&section==8)overflow();
+  else if(!page&&section)settingsPage();
+  else if(!page){
+    first=home();details();
     label(hasWarning ? L"Some actions failed. See the tray menu for details."
                      : showingReset ? L"Previous settings restored. Saved profiles are unchanged."
                      : L"Double-click a profile to apply it.",
-          30, 449, 660, 23, 0, 71);
+          316,603,690,24,0,71);
     int resetKey=readSystemKeys()[0];
     S hint=resetKey&&SendMessageW(trayWindow(),boundMsg,resetKey,0)
       ? L"Use "+shortcut(resetKey)+L" to reset everything to default in case of a mistake."
       : L"Reset shortcut unavailable. Use Reset all functions in the tray menu.";
-    label(hint,30,474,660,42,0,97);
-    control(93,WC_LINK,L"<a>Report bugs/request features</a>",430,516,263,26,WS_TABSTOP);
-  } else {
-    if(indexEdit>=0)editFrame();
-    else{
-    int step=int(find(steps.begin(),steps.end(),page)-steps.begin())+1;
-    label((indexEdit == 0  ? S(L"EDIT DEFAULT")
-           : indexEdit < 0 ? S(L"NEW PROFILE")
-                           : S(L"EDIT PROFILE")) +
-              L"       /       " + to_wstring(step) + L" OF " + to_wstring(steps.size()),
-          36, 23, 520, 24, 2);
-    label(title(page), 36, 53, 640, 45, 1);
-    button(20, L"Cancel", 36, 438, 94);
-    if (page > 1)
-      button(21, L"Back", 444, 438, 100);
-    button(22, page == 5 ? L"Save profile" : L"Next", 556, 438, 128);
+    SetDlgItemTextW(host,97,hint.c_str());
+  }else{
+    editorFrame();
     if (page == 1) {
       label(L"Profile name", 36, 124, 450, 26, 2);
       first = control(30, L"EDIT", draft.name, 36, 154, 640, 34,
@@ -193,7 +178,6 @@ void render() {
                 : L"All actions are optional. Skip any step to leave those "
                   L"settings alone.",
             36, 334, 636, 70);
-    }
     }
     if (page == 2)
       showDisplays();
@@ -256,14 +240,14 @@ void render() {
             36, 371, 635, 55);
     }
   }
-  if(pane){finishEditFrame();int target=offset;offset=0;scrollEdit(target);first=page==Basics?GetDlgItem(host,30):GetDlgItem(pane,300+page);}
-  for(int i=0;i<3;i++)EnableMenuItem(GetMenu(host),i,MF_BYPOSITION|(page?MF_GRAYED:MF_ENABLED));
-  DrawMenuBar(host);
+  shiftX=shiftY=0;
+  if(dark)EnumChildWindows(host,appearance::child,0);
   SendMessageW(host, WM_SETREDRAW, TRUE, 0);
   RedrawWindow(host, nullptr, nullptr,
                RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
   building = false;
-  SetFocus(first ? first : GetDlgItem(host, 22));
+  if(!first)first=GetDlgItem(host,section==9?511:section==1?101:page?22:501);
+  SetFocus(first?first:GetDlgItem(host,500));
 }
 bool commit(Profiles next, int pick) {
   if(!validChains(next)){info(L"Check chained profiles for loops, deleted targets or more than 64 steps.",host);return false;}
@@ -284,7 +268,7 @@ bool commit(Profiles next, int pick) {
   active = max(0, (int)SendMessageW(trayWindow(), statusMsg, 0, 0) - 1);
   hasWarning = false;
   selected = pick;
-  page = 0;
+  section=0;page = 0;
   render();
   return true;
 }
@@ -304,6 +288,7 @@ void collectDevices() {
 // Compare the actions, not incidental changes to display ordering or timing.
 bool hasEdits(){
  if(!page)return false;
+ if(section==9)return !sameDraft(draft,original);
  Profile now=draft;
  if(page==Streaming){collect9(false);swap(now,draft);}
  if(page==Basics){
@@ -341,6 +326,7 @@ vector<S> pendingImports;
 
 INT_PTR CALLBACK importPreview(HWND w, UINT m, WPARAM a, LPARAM b) {
   if (m == WM_INITDIALOG) {
+    appearance::dialog(w);
     SendDlgItemMessageW(w, 121, EM_SETLIMITTEXT, 300000, 0);
     SetDlgItemTextW(w, 121, reinterpret_cast<LPCWSTR>(b));
     SendDlgItemMessageW(w, 121, EM_SETSEL, 0, 0);
@@ -383,7 +369,7 @@ void requestImport(const S &path,bool manual=false) {
     return;
   indexEdit = -1;
   draft = p;
-  beginBuilder();
+  section=0;beginBuilder();
   render();
 }
 void queueImport(const S &path) {
@@ -408,27 +394,79 @@ void backupSettings(bool saving){
  bool ok=putText(temp,data)&&SendMessageW(trayWindow(),backupMsg,0,0)==1;
  DeleteFileW(temp.c_str());
  if(!ok){info(L"Restore failed. Check shortcuts, permissions or a switch in progress.",host);return;}
- profiles=b.profiles;order=b.order;selected=active=0;hasWarning=showingReset=false;
- CheckMenuItem(GetSubMenu(GetMenu(host),0),17,MF_BYCOMMAND|(startup()?MF_CHECKED:MF_UNCHECKED));
+ section=0;profiles=b.profiles;order=b.order;selected=active=0;hasWarning=showingReset=false;
  render();
 }
 void command(int id, int code) {
   if (building)
     return;
-  if (id == IDCANCEL)
-    id = page ? 20 : 0;
+  if(id==598||id==600){launchApp(L"https://forms.gle/aQJszEdCQRHU16uD6");return;}
+  if(updater::running&&id!=12)return;
+  if(id==IDCANCEL)id=section==9?552:page?20:501;
+  if(id==520)id=20;
+  if(id==500||id==501||id==89||id==80){
+    if(page&&hasEdits()&&!ask(host,L"Discard your changes?"))return;
+    page=0;section=id==80?1:id==89?2:0;render();return;
+  }
+  if(id==511&&code==EN_CHANGE){category=-1;populate(section==9?514:510,textOf(511));return;}
+  if(section==9){
+    if(id>=560&&id<=567){category=id-560;populate(514);SetFocus(GetDlgItem(host,514));return;}
+    if(id==553&&(category>=0||!textOf(511).empty())){category=-1;SetDlgItemTextW(host,511,L"");populate(514);return;}
+    if(id==552||id==553){section=0;render();return;}
+    if(id==554||(id==514&&code==LBN_DBLCLK)){
+      int row=send(514,LB_GETCURSEL);
+      if(row<0&&rows.size()==1)row=0;
+      if(row<0||row>=int(rows.size())){info(L"Select an action first.",host);return;}
+      page=rows[row];includeStep(page);section=0;render();
+    }
+    return;
+  }
+  if(id==510&&code==LBN_SELCHANGE){
+    int row=send(510,LB_GETCURSEL);if(row<0||row>=int(rows.size()))return;
+    id=300+rows[row];send(510,LB_SETCURSEL,find(rows.begin(),rows.end(),page)-rows.begin());
+  }
+  if(id==513)id=300+Delay;
+  bool add=id==512;category=-1;
+  int target=0;
   if (!page) {
+    if(id==519){section=8;render();return;}
+    if(id==516){if(!SendMessageW(trayWindow(),undoMsg,0,0))info(L"No switch is available to undo right now.",host);return;}
+    if(id==517){if(ask(host,L"Reset all functions to their startup state? Saved profiles are kept."))PostMessageW(trayWindow(),factoryMsg,0,0);return;}
+    if(id>=530&&id<=535){section=id-528;render();return;}
+    if(id>=540&&id<=548&&id!=547){
+      auto v=preferences();bool* values[]={&v.dark,&v.toggle,&v.tray,&v.confirm,&v.stabilize,&v.steam,&v.wall,nullptr,&v.logging};
+      *values[id-540]=checked(id);
+      if(!savePrefs(v))info(L"Could not save settings.",host);
+      else PostMessageW(trayWindow(),optionsChanged,0,0);
+      render();return;
+    }
+    if(id==549){
+      SendMessageW(trayWindow(),sampleMsg,0,0);
+      if(!exists(logPath()))info(L"Enable logging to create a diagnostic log.",host);
+      else launchApp(logPath());
+      return;
+    }
+    if(section==1){
+      if(id==101&&code==LBN_SELCHANGE){
+        int row=send(101,LB_GETCURSEL);
+        if(row>=0){manager.row=row;manager.show(manager.keyFor(row));}
+      }else if(id==108&&manager.row<4)manager.show(defaultKeys[manager.row]);
+      else if(id==109&&manager.row)manager.show(0);
+      else if(id==551)manager.saveRow();
+      if(id!=87)return;
+    }
+    if(id==522&&code==LBN_SELCHANGE){
+      int row=send(522,LB_GETCURSEL);if(row<0||row>=int(rows.size()))return;
+      target=rows[row];add=target==Basics;id=14;
+    }
+    if(id==302){target=Displays;id=14;}
+    if(add)id=14;
     if(id==86){PostMessageW(host,WM_CLOSE,0,0);return;}
     if(updater::running&&id!=12)return;
-    if(id==89){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);return;}
+    if(id==547){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);render();return;}
     if(id==82){chooseFeatures();return;}
     if(id==85){info(L"DisplayProfile MAX Beta 0.9.6\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
-    if(id==80&&!updater::running){
-      manageKeys();
-      render();
-      return;
-    }
     if (id == 19) {
       updater::start();
       return;
@@ -458,12 +496,14 @@ void command(int id, int code) {
       if (indexEdit < 0)
         draft.name.clear();
       if(id==90)draft=duplicateProfile(profiles,selected);
-      appRow=offset=anchor=0;hideUnused=false;beginBuilder();
+      appRow=0;section=0;beginBuilder();
+      if(target){includeStep(target);page=target;}
+      if(add) section=9;
       render();
     }
     if (id == 13) applySelected();
     if (id == 15) {
-      S path = choose(host, true, true);
+      S path = choose(host, true, true,profiles[selected].name);
       if (!path.empty() && !save(path, {profiles[selected]}))
         info(L"Couldn't export this profile.", host);
     }
@@ -481,7 +521,7 @@ void command(int id, int code) {
         on = false;
       if (!setStartup(on))
         info(L"Could not change startup.", host);
-      CheckMenuItem(GetSubMenu(GetMenu(host),0),17,MF_BYCOMMAND|(startup()?MF_CHECKED:MF_UNCHECKED));
+      render();
     }
     if (id == 18 &&
         ask(host, L"Delete all profiles and their shortcuts? A blank Default "
@@ -490,15 +530,16 @@ void command(int id, int code) {
       commit({Profile{}}, 0);
     return;
   }
-  if(pane&&id==30&&code==EN_CHANGE){draft.name=textOf(30);return;}
-  if(pane&&id==31&&code==CBN_SELCHANGE){
-    int i=send(31,CB_GETCURSEL);draft.key=i>=0&&i<int(keys.size())?(i?keys[i]:0):original.key;return;
+  if(page==Wallpaper&&walls::gallery&&((id==201&&code==EN_CHANGE)||id==203||id==204||(id>=210&&id<216))){
+    walls::gallery->navigate(id);return;
   }
+  if(page==Taskbar&&id==100&&code==CBN_SELCHANGE){syncBar();return;}
+  if(page==Taskbar&&id==101&&code==CBN_SELCHANGE){editExtra(103);return;}
   if(id>=120&&id<=147){command9(id,code);return;}
   if(page>=Trigger&&id>=103&&id<=107){editExtra(id);return;}
   if (id == 20) {
     if (!hasEdits() || ask(host, L"Discard your changes?")) {
-      page = 0;
+      section=0;page = 0;
       render();
     }
     return;
@@ -556,11 +597,11 @@ void command(int id, int code) {
     }
     render();return;
   }
-  bool jump=pane&&(id==94||(id>300&&id<300+EndFeature));
-  if(!jump&&id!=21&&id!=22&&!(pane&&id==23))return;
-  bool forward=pane||id==22;
+  bool jump=add||(id>300&&id<300+EndFeature);
+  if(!jump&&id!=21&&id!=22&&!(indexEdit>=0&&id==23))return;
+  bool forward=jump||indexEdit>=0||id==22;
   if(!collect9(forward))return;
-  if (!jump&&(page==1||pane)) {
+  if (page==Basics) {
     wchar_t name[41]{};
     GetDlgItemTextW(host, 30, name, 41);
     draft.name = name;
@@ -590,11 +631,11 @@ void command(int id, int code) {
   if (page == Steam)
     draft.steam = send(45, CB_GETCURSEL);
   if(jump){
-    if(id==94){hideUnused=checked(94);offset=0;page=Basics;}
-    else{rememberHeader(id-300);page=page==anchor?int(Basics):anchor;}
+    if(add)section=9;
+    else {includeStep(id-300);page=id-300;}
     render();return;
   }
-  if (pane||(page == 5 && id == 22)) {
+  if (indexEdit>=0||(page == 5 && id == 22)) {
     if (indexEdit == 0 &&
         !ask(host, L"Save your default profile? If startup is enabled, these "
                    L"actions will run every time you sign in."))
@@ -606,7 +647,7 @@ void command(int id, int code) {
     else
       v[indexEdit] = draft;
     if(indexEdit>=0)renameChains(v,profiles[indexEdit].name,draft.name);
-    bool applyNow=pane?id==23:send(78,BM_GETCHECK)==BST_CHECKED;
+    bool applyNow=indexEdit>=0?id==23:send(78,BM_GETCHECK)==BST_CHECKED;
     if (commit(v, indexEdit < 0 ? (int)v.size() - 1 : indexEdit) && applyNow)
       applySelected();
     return;
@@ -617,12 +658,16 @@ void command(int id, int code) {
 void draw(DRAWITEMSTRUCT &d) {
   auto dc = d.hDC;
   auto r = d.rcItem;
-  bool list = d.CtlID == 12;
-  bool primary = d.CtlID == 10 || d.CtlID == 13 || d.CtlID == 22;
-  bool down = d.itemState & ODS_SELECTED;
-  COLORREF color = list      ? (down ? RGB(219, 239, 235) : RGB(255, 255, 255))
-                   : primary ? (down ? RGB(0, 76, 68) : teal)
-                             : (down ? RGB(208, 220, 221) : RGB(230, 236, 237));
+  int id=d.CtlID;
+  if(id>=210&&id<216&&walls::gallery){walls::gallery->drawTile(d);return;}
+  if(id==515){drawDisplays(d);return;}
+  bool list=id==12||id==510||id==514||id==522;
+  bool primary=id==10||id==13||id==23||(id==22&&indexEdit<0)||id==551||id==554;
+  bool down=d.itemState&ODS_SELECTED;
+  bool tab=id==500||id==80||id==89||id==598;
+  bool chosen=(id==500&&(!section||section>=8))||(id==80&&section==1)||(id==89&&section>=2&&section<=7);
+  bool nav=(id>=530&&id<=535&&section==id-528)||(id==550&&section==1);
+  COLORREF color=primary?(down?RGB(0,74,67):teal):down||nav?selection:tab||id==514||id==522?paper:side;
   SetDCBrushColor(dc, color);
   FillRect(dc, &r, (HBRUSH)GetStockObject(DC_BRUSH));
   SetBkMode(dc, TRANSPARENT);
@@ -632,44 +677,45 @@ void draw(DRAWITEMSTRUCT &d) {
     DrawTextW(dc, s.c_str(), -1, &box,
               flags | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
   };
-  if(d.CtlID>300&&d.CtlID<300+EndFeature){
-    int k=d.CtlID-300;
-    SetDCBrushColor(dc,k==page||down?RGB(218,238,234):RGB(255,255,255));
-    FillRect(dc,&r,(HBRUSH)GetStockObject(DC_BRUSH));
-    auto box=r;box.left=px(12);
-    line(k==page?L"\u25be":L"\u25b8",2,teal,box,DT_VCENTER);
-    box.left=px(34);box.right=px(343);
-    line(title(k),2,ink,box,DT_VCENTER);
-    box.left=px(350);box.right=r.right-px(28);
-    Profile saved;
-    bool preview=!building&&page==k&&(k==Sound||k==Bluetooth||k==Steam||k==Streaming||k==Displays);
-    if(preview){
-      saved=draft;
-      if(k==Steam)draft.steam=max(0,int(send(45,CB_GETCURSEL)));
-      if(k==Streaming)collect9(false);
-      if(k==Displays)collectDisplays(false);
-      if(k==Sound||k==Bluetooth)collectDevices();
+  if(chosen){
+    RECT rule=r;rule.top=rule.bottom-px(3);SetDCBrushColor(dc,appearance::dark?RGB(161,207,201):teal);
+    FillRect(dc,&rule,(HBRUSH)GetStockObject(DC_BRUSH));
+  }
+  if(list&&id!=12&&d.itemID<rows.size()){
+    int k=rows[d.itemID];auto box=r;box.left+=px(12);box.right-=px(9);
+    if(id==510)line(shortName(k),down?2:0,ink,box,DT_VCENTER);
+    else if(id==514){
+      box.top+=px(5);line(shortName(k),2,ink,box,DT_LEFT);
+      box.top+=px(23);line(featureInfo(k).help,0,muted,box,DT_LEFT);
+    }else{
+      box.right=px(226);line(k==Basics?L"No actions configured":shortName(k),2,ink,box,DT_VCENTER);
+      box.left=px(238);box.right=r.right-px(17);
+      line(k==Basics?L"Add an action":stepSummary(profiles[selected],k),0,muted,box,DT_RIGHT|DT_VCENTER);
     }
-    line(stepSummary(draft,k),0,muted,box,DT_VCENTER);
-    if(changedStep(k)){box.left=r.right-px(21);box.right=r.right;line(L"\u2022",3,teal,box,DT_VCENTER);}
-    if(preview)swap(saved,draft);
-  }else if (list && d.itemID < profiles.size()) {
+    if(id!=510){auto rule=r;rule.top=rule.bottom-1;SetDCBrushColor(dc,selection);FillRect(dc,&rule,(HBRUSH)GetStockObject(DC_BRUSH));}
+  }else if (id==12 && d.itemID < profiles.size()) {
     auto box = r;
     box.left += px(14);
     box.right -= px(8);
     box.top += px(6);
     auto &p = profiles[d.itemID];
-    line(p.name, 2, ink, box, DT_LEFT);
+    line(p.name, down?2:0, ink, box, DT_LEFT);
     box.top += px(24);
-    line((!showingReset && d.itemID == (UINT)active ? S(L"Selected   ") : S()) + shortcut(p.key),
-         0, teal, box, DT_LEFT);
+    line((!showingReset && d.itemID == (UINT)active ? S(L"Active   ") : S()) + shortcut(p.key),
+         0, muted, box, DT_LEFT);
+  } else if(id>=560&&id<568){
+    const wchar_t* hints[]={L"Screens, HDR, brightness and layout",L"Speakers, microphones and Bluetooth",L"Launch, close, position and taskbars",L"Wallpapers, playback and sound",L"Steam, streaming and RGB",L"Theme, night light and sleep",L"Devices, apps and schedules",L"Delays, conditions and scripts"};
+    wchar_t name[80]{};GetWindowTextW(d.hwndItem,name,80);
+    auto box=r;box.left+=px(18);box.top+=px(17);box.right-=px(12);
+    line(name,2,d.itemState&ODS_DISABLED?muted:ink,box,DT_LEFT);
+    box.top+=px(26);line(hints[id-560],0,muted,box,DT_LEFT);
   } else if (!list) {
     wchar_t buf[128]{};
     GetWindowTextW(d.hwndItem, buf, 128);
-    line(buf, 2,
+    line(buf, (id>=530&&id<=535&&!nav)||(!chosen&&tab)?0:2,
          d.itemState & ODS_DISABLED         ? RGB(144, 152, 152)
          : primary                          ? RGB(255, 255, 255)
-         : (d.CtlID == 18 || d.CtlID == 16) ? RGB(155, 53, 45)
+         : (d.CtlID == 18 || d.CtlID == 16) ? (appearance::dark?RGB(253,156,148):RGB(155,53,45))
                                             : ink,
          r, DT_CENTER | DT_VCENTER);
   }
@@ -679,13 +725,14 @@ void draw(DRAWITEMSTRUCT &d) {
   }
 }
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
+  if(appearance::menuEvent(m,b))return TRUE;
   if(m==restoredMsg){
     KillTimer(host,95);
     showingReset=SendMessageW(trayWindow(),resultMsg,0,0)!=0;
     if(b>=0&&b<int(profiles.size()))active=int(b);
     hasWarning=!a;
     if(!page) {
-      InvalidateRect(GetDlgItem(host,12),nullptr,TRUE);
+      if(!section)InvalidateRect(GetDlgItem(host,12),nullptr,TRUE);
       SetDlgItemTextW(host,71,a?L"Previous settings restored. Saved profiles are unchanged.":
                               L"Some settings could not be restored. See tray warnings.");
     }
@@ -724,8 +771,12 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
              ((item->uOldState ^ item->uNewState) & LVIS_SELECTED))
       syncDisplayRoles();
   }
-  if(pane&&!building&&page!=Basics&&(m==WM_COMMAND||m==WM_NOTIFY)){
-    if(auto header=GetDlgItem(pane,300+page))InvalidateRect(header,nullptr,FALSE);
+  if(m==WM_ERASEBKGND){
+    auto dc=(HDC)a;RECT r{};GetClientRect(w,&r);FillRect(dc,&r,bg);
+    RECT rail{0,px(66),px(278),r.bottom};SetDCBrushColor(dc,side);FillRect(dc,&rail,(HBRUSH)GetStockObject(DC_BRUSH));
+    SetDCBrushColor(dc,selection);
+    for(int y:{65,620}){RECT line{0,px(y),r.right,px(y)+1};FillRect(dc,&line,(HBRUSH)GetStockObject(DC_BRUSH));}
+    return 1;
   }
   if (m == WM_COMMAND) {
     command(LOWORD(a), HIWORD(a));
@@ -766,11 +817,19 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     ((MEASUREITEMSTRUCT *)b)->itemHeight = px(56);
     return TRUE;
   }
+  if(m==WM_CTLCOLORLISTBOX||m==WM_CTLCOLOREDIT){
+    auto dc=(HDC)a;auto id=GetDlgCtrlID((HWND)b);
+    auto c=(id==12||id==510)?side:appearance::dark?appearance::field:paper;
+    SetDCBrushColor(dc,c);SetBkColor(dc,c);SetTextColor(dc,ink);
+    return (LRESULT)GetStockObject(DC_BRUSH);
+  }
   if (m == WM_CTLCOLORSTATIC || m == WM_CTLCOLORBTN) {
     auto dc = (HDC)a;
-    SetBkColor(dc, paper);
+    RECT pos{};GetWindowRect((HWND)b,&pos);MapWindowPoints(nullptr,w,(POINT*)&pos,2);
+    auto c=pos.left<px(278)&&pos.top>=px(66)?side:paper;
+    SetDCBrushColor(dc,c);SetBkColor(dc,c);
     SetTextColor(dc, (GetDlgCtrlID((HWND)b)==71||GetDlgCtrlID((HWND)b)==97) ? muted : ink);
-    return (LRESULT)bg;
+    return (LRESULT)GetStockObject(DC_BRUSH);
   }
   if(m==WM_NOTIFY&&a==93){
     auto c=((NMHDR*)b)->code;
@@ -790,7 +849,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
       active = a;
     hasWarning = b;
     if (!page) {
-      InvalidateRect(GetDlgItem(host, 12), nullptr, TRUE);
+      if(!section)InvalidateRect(GetDlgItem(host, 12), nullptr, TRUE);
       SetDlgItemTextW(host, 71,
                       b ? L"Some actions failed. See the tray menu for details."
                         : L"Profile applied.");
@@ -860,16 +919,16 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT work{};
   SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0);
   dpi = min((int)GetDpiForSystem(),
-            max(72, (int)min((work.bottom - work.top - 60) * 96 / 548,
-                             (work.right - work.left - 28) * 96 / 720)));
+            max(72, (int)min((work.bottom - work.top - 60) * 96 / 696,
+                             (work.right - work.left - 28) * 96 / 1060)));
   int sizes[] = {15, 30, 15, 20};
   for (int i = 0; i < 4; i++)
     fonts[i] =
         CreateFontW(-px(sizes[i]), 0, 0, 0, i ? 600 : 400, 0, 0, 0,
                     DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
   DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
-  RECT r{0, 0, px(720), px(548)};
-  AdjustWindowRect(&r, style, TRUE);
+  RECT r{0, 0, px(1060), px(696)};
+  AdjustWindowRect(&r, style, FALSE);
   int width = r.right - r.left, height = r.bottom - r.top;
   host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.6 - Portable":L"DisplayProfile MAX Beta 0.9.6", style,
                        (work.left + work.right - width) / 2,
@@ -878,7 +937,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   if (!host)
     return 1;
   order=readOrder();
-  menus();
+  PostMessageW(trayWindow(),sampleMsg,0,0);
   render();
   ShowWindow(host, SW_SHOW);
   if(afterSetup){
@@ -890,7 +949,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   queueImport(incoming);
   MSG msg;
   while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
-    if(editWheel(msg))continue;
+
     if (msg.message == WM_KEYDOWN && msg.wParam == VK_RETURN && page &&
         GetFocus() == GetDlgItem(host, 30)) {
       command(22, 0);
@@ -899,8 +958,9 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
     if (!IsDialogMessageW(host, &msg)) {
       TranslateMessage(&msg);
       DispatchMessageW(&msg);
-    }else if(pane&&msg.message==WM_KEYDOWN&&msg.wParam==VK_TAB)revealFocus();
+    }
   }
+  walls::gallery.reset();
   CoUninitialize();
   return 0;
 }

@@ -92,6 +92,7 @@ struct Manager {
   }
   static INT_PTR CALLBACK proc(HWND w,UINT m,WPARAM a,LPARAM b) {
     if(m==WM_INITDIALOG) {
+    appearance::dialog(w);
       auto &self=*(Manager*)b;
       self.w=w;
       SetWindowLongPtrW(w,DWLP_USER,b);

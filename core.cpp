@@ -8,6 +8,7 @@ S last;
 bool matchApp(S a, S b) { return !_wcsicmp(a.c_str(), b.c_str()); }
 #include "processes.h"
 #include "diagnostics.h"
+#include "metrics.h"
 // Compare file identities as well as names, e.g. when a profile uses a
 // junction, a short path, or a hard link to an already running executable.
 bool fileInfo(const S &file, BY_HANDLE_FILE_INFORMATION &out) {
@@ -154,6 +155,7 @@ void trayIcon() {
 int secondsLeft;
 INT_PTR CALLBACK keep(HWND w, UINT m, WPARAM a, LPARAM) {
   if (m == WM_INITDIALOG) {
+    appearance::dialog(w);
     confirm = w;
     secondsLeft = 15;
     RECT r;
@@ -334,6 +336,7 @@ void openUI() {
     info(L"Reinstall DisplayProfile MAX to restore its editor.");
 }
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
+  if(appearance::menuEvent(m,b))return TRUE;
   static UINT created = RegisterWindowMessageW(L"TaskbarCreated");
   if (m == created) {
     trayIcon();
@@ -342,7 +345,9 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if(m==WM_ENDSESSION&&a)DeleteFileW(safety::marker().c_str());
   if(m==WM_TIMER&&a==safety::watchID){safety::poll();return 0;}
   if(m==WM_TIMER&&a==safety::noticeID){safety::notifyChange();return 0;}
-  if(m==optionsChanged){safety::logging=preferences().logging;devices::configure();return 0;}
+  if(m==undoMsg){if(busy||!undo)return 0;undoSwitch();return 1;}
+  if(m==sampleMsg){safety::sample();return 0;}
+  if(m==optionsChanged){appearance::dark=preferences().dark;safety::logging=preferences().logging;safety::specs();devices::configure();return 0;}
   if(m==backupMsg)return restoreBackup();
   if(m==WM_INPUT)devices::input((HRAWINPUT)b);
   if(m==WM_INPUT_DEVICE_CHANGE&&devices::enabled){
@@ -460,6 +465,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
       POINT pt;
       GetCursorPos(&pt);
       SetForegroundWindow(w);
+      appearance::MenuStyle menuStyle(menu);
       int result = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x,
                                   pt.y, 0, w, nullptr);
       DestroyMenu(menu);
@@ -485,6 +491,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
   }
   if (m == WM_DESTROY) {
+    bars::restore();
     safety::log(L"Core exiting"+safety::shellStatus());
     for(auto &[path,h]:launched)if(h)CloseHandle(h);
     Shell_NotifyIconW(NIM_DELETE, &tray);
@@ -518,7 +525,8 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR cmd, int) {
                        nullptr, nullptr, h, nullptr);
   if (!host)
     return 1;
-  safety::start();
+  appearance::dark=preferences().dark;
+  safety::start();safety::specs();
   bool savedSnapshot=captureStartup();
   captureFunctions();
   profiles = readProfiles();

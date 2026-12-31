@@ -61,7 +61,9 @@ BOOL CALLBACK snapshotWindow(HWND w,LPARAM){
   }
   return TRUE;
 }
+#include "taskbars.h"
 void captureFunctions(bool disk=true){
+  bars::capture();
   captureDesktop();
   auto endpoints=enumerator();
   for(int f=0;f<2;f++)for(int role=0;role<3;role++){
@@ -96,6 +98,7 @@ void captureFunctions(bool disk=true){
   out<<guid<<L'\n'<<steamInitiallyRunning<<L' '<<bigInitiallyOpen<<L'\n';
   for(auto &[key,value]:panelValues)out<<key.first<<L' '<<quoted(key.second)<<L' '<<value<<L'\n';
   for(auto &[id,connected]:initialBluetooth)out<<L"BT "<<quoted(id)<<L' '<<connected<<L'\n';
+  for(auto &[id,visible]:bars::state.original)out<<L"Taskbar "<<quoted(id)<<L' '<<visible<<L'\n';
   auto text=out.str();
   if(!writeData(dir+L"\\startup-functions.dat",text.data(),DWORD(text.size()*sizeof(wchar_t))))
     warn(L"Startup settings are available only in memory.");
@@ -111,7 +114,7 @@ constexpr Restore recoveryPolicy[]={
  Restore::Plan,Restore::ExternalScript,Restore::Lighting,Restore::None,
  Restore::Panel,Restore::None,Restore::None,Restore::Notifications,
  Restore::Desktop,Restore::Desktop,Restore::None,Restore::Desktop,Restore::Desktop,
- Restore::Desktop,Restore::None,Restore::None,Restore::None,Restore::None
+ Restore::Desktop,Restore::None,Restore::None,Restore::None,Restore::None,Restore::Desktop
 };
 static_assert(sizeof(recoveryPolicy)/sizeof(*recoveryPolicy)==EndFeature,
               "Implement startup capture and reset for the new feature");
@@ -137,7 +140,7 @@ void restoreApps(){
     if(!h){warn(L"Check "+leaf(path)+L" manually.");continue;}
     if(WaitForSingleObject(h,0)!=WAIT_TIMEOUT)continue;
     DWORD pid=GetProcessId(h);
-    safety::log(L"Undo close "+leaf(path)+L" pid="+to_wstring(pid));
+    safety::log(L"Undo close pid="+to_wstring(pid));
     if(safety::protectedProcess(pid)||!appswitch::allowed(path)||!appswitch::safeProcess(h)||!appswitch::allowed(imagePath(h))||!sameProgram(pid,path)){warn(L"Cannot verify "+leaf(path));continue;}
     EnumWindows(closeWindow,pid);
     if(WaitForSingleObject(h,300)!=WAIT_OBJECT_0)
@@ -161,6 +164,7 @@ void restoreApps(){
   movedWindows.clear();
 }
 void restoreFunctions(){
+  bars::restore();
   restoreDesktop();
   set<PanelKey> failedPanels;
   for(auto&key:changedPanels){

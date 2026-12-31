@@ -6,6 +6,7 @@ S primaryId() {
   return i >= 0 && i < (int)primaryIds.size() ? primaryIds[i] : L"";
 }
 void syncDisplayRoles() {
+  if(auto w=GetDlgItem(host,515))InvalidateRect(w,nullptr,FALSE);
   HWND list = GetDlgItem(parentFor(33),33);
   auto primary = primaryId();
   for (int i = 0; i < (int)monitors.size(); ++i) {
