@@ -14,7 +14,7 @@ struct Handle {
   }
 };
 DWORD fetch(LPCWSTR server, const S &path, string &body, size_t limit) {
-  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.9.6", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+  Handle s{WinHttpOpen(L"DisplayProfileMAX/1.0.0-rc.1", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                        nullptr, nullptr, 0)};
   if (!s.h)
     return 0;
@@ -84,7 +84,7 @@ void work(HWND w, releases::Release release) {
   if (release.tag.empty()) {
     releases::Version installed{};
     releases::parseVersion(releases::currentVersion,installed);
-    bool stable=installed[0]>=1;
+    bool stable=installed[0]>=1&&installed[3]==0;
     S url=L"/repos/1jkohl068/DisplayProfileMAX/releases";
     DWORD status=fetch(L"api.github.com",url+(stable?L"/latest":L"?per_page=30"),data,4000000);
     if(status!=200||!releases::selectUpdate(stable?"["+data+"]":data,installed,release))

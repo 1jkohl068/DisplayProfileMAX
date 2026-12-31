@@ -214,6 +214,16 @@ void beta92(){
   string beta=R"({"prerelease":true,"tag_name":"v0.9.3-beta","assets":[{"name":"DisplayProfileMAXSetup.exe","digest":"sha256:)"+
       digest+R"("}],"body":"} \" { \\ "})";
   string stable=R"({"prerelease":false,"tag_name":"v1.0.0"})";
+  string rc=R"({"prerelease":true,"tag_name":"v1.0.0-rc.1"})";
+  string next=R"({"prerelease":true,"tag_name":"v1.0.0-rc.2"})";
+  Version installed{};
+  assert(parseVersion("1.0.0-rc.1",installed));
+  assert(selectUpdate("["+rc+","+next+"]",installed,r)&&r.tag=="v1.0.0-rc.2");
+  assert(selectUpdate("["+next+","+stable+"]",installed,r)&&r.tag=="v1.0.0");
+  assert(selectUpdate("["+rc+"]",installed,r)&&r.tag.empty());
+  assert(selectUpdate("["+next+"]",{1,0,0},r)&&r.tag.empty());
+  for(auto bad:{"1.0.0-rc.0","1.0.0-rc.01","1.0.0-rc.","1.0.0-rc.65536","1.0.0-rc.2/"})
+    assert(!parseVersion(bad,installed));
   string draft=R"({"draft":true,"prerelease":true,"tag_name":"v0.9.9-beta"})";
   string future=R"({"prerelease":true,"tag_name":"v1.2.0-beta"})";
   assert(selectUpdate("["+draft+","+beta+"]",{0,9,2},r)&&r.tag=="v0.9.3-beta"&&r.digest==digest);
@@ -481,5 +491,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "Beta 0.9.6 Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "1.0.0 RC1 Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

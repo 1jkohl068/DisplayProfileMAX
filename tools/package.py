@@ -8,29 +8,34 @@ import zipfile
 
 def metadata(src):
     header = (src / "release.h").read_text()
-    match = re.search(r'currentVersion\[\] = "((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))"', header)
+    match = re.search(r'currentVersion\[\] = "((?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*))(?:-rc\.([1-9][0-9]{0,4}))?"', header)
     if not match:
         raise ValueError("Invalid release.h version")
     version = match[1]
-    beta = version.startswith("0.")
-    title = ("Beta " if beta else "") + version
+    rc = int(match[2] or 0)
+    if rc > 65535:
+        raise ValueError("Invalid candidate number")
+    full = version + (f"-rc.{rc}" if rc else "")
+    numeric = version + "." + str(rc)
+    beta = not rc and version.startswith("0.")
+    title = ("Beta " if beta else "") + version + (f" RC{rc}" if rc else "")
     for name, marker in [
         ("ui.rc", 'VALUE "ProductVersion","' + title + '"'),
-        ("ui.rc", 'VALUE "FileVersion","' + version + '"'),
-        ("ui.rc", "FILEVERSION " + version.replace(".", ",") + ",0"),
-        ("ui.rc", "PRODUCTVERSION " + version.replace(".", ",") + ",0"),
-        ("app.manifest", 'version="' + version + '.0"'),
+        ("ui.rc", 'VALUE "FileVersion","' + (numeric if rc else version) + '"'),
+        ("ui.rc", "FILEVERSION " + numeric.replace(".", ",")),
+        ("ui.rc", "PRODUCTVERSION " + numeric.replace(".", ",")),
+        ("app.manifest", 'version="' + numeric + '"'),
         ("editor.cpp", "DisplayProfile MAX " + title),
         ("setup.rc", "DisplayProfile MAX " + title + " Setup"),
-        ("updater.h", 'DisplayProfileMAX/' + version + '"'),
-        ("diagnostics.h", 'Core ' + version + ' started'),
+        ("updater.h", 'DisplayProfileMAX/' + full + '"'),
+        ("diagnostics.h", 'Core ' + full + ' started'),
     ]:
         if marker not in (src / name).read_text():
             raise ValueError("Check version metadata in " + name)
-    notes = "RELEASE-" + version + ".md"
+    notes = "RELEASE-" + full + ".md"
     if not (src / notes).read_text().strip():
         raise ValueError("Empty release notes")
-    return "v" + version + ("-beta" if beta else ""), title, notes
+    return "v" + full + ("-beta" if beta else ""), title, notes
 
 
 def archive(path, files):

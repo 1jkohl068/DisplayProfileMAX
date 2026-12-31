@@ -1,8 +1,8 @@
-# DisplayProfile MAX preview for Windows 11 x64
+# DisplayProfile MAX 1.0.0 RC1 testing checklist
 
-This is a portable test build based on Beta 0.9.6. The version shown in the app remains 0.9.6. The public downloads in the README refer to the older release.
+Use the portable package for isolated testing on Windows 11 x64.
 
-Exit the installed tray app first. Extract the preview to a separate writable folder, leave Portable.txt next to both programs and launch DisplayProfileMAX.exe. The preview uses its own Data folder. Switching a profile still changes real system settings. Back up the installed version before testing. Use a copy of a trusted backup for migration tests. Keep the original for reverting to the released app.
+Exit the installed tray app first. Extract the portable version to a separate writable folder, leave Portable.txt next to both programs and launch DisplayProfileMAX.exe. The portable version uses its own Data folder. Switching a profile still changes real system settings. Back up the installed version before testing. Use a copy of a trusted backup for migration tests. Keep the original for reverting to the released app.
 
 ## Suggested checks
 

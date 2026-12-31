@@ -32,10 +32,10 @@ S shortName(int k){
 void header(){
  auto icon=control(599,L"STATIC",L"",21,17,32,32,SS_ICON|SS_REALSIZECONTROL);
  SendMessageW(icon,STM_SETICON,(WPARAM)LoadIconW(app,MAKEINTRESOURCEW(1)),0);
- label(L"DisplayProfile MAX",64,19,215,32,3);
- button(500,L"Profiles",302,14,116);
- button(80,L"Shortcuts",429,14,116);
- button(89,L"Settings",556,14,116);
+ control(597,L"STATIC",L"DisplayProfile MAX",64,16,200,33,SS_OWNERDRAW);
+ control(500,L"BUTTON",L"Profiles",291,0,113,65,BS_OWNERDRAW|WS_TABSTOP);
+ control(80,L"BUTTON",L"Shortcuts",408,0,113,65,BS_OWNERDRAW|WS_TABSTOP);
+ control(89,L"BUTTON",L"Settings",537,0,113,65,BS_OWNERDRAW|WS_TABSTOP);
  button(598,L"Report a problem",862,14,162);
 }
 HWND listBox(int id,int x,int y,int width,int height,int row){
@@ -92,21 +92,21 @@ void editorFrame(){
 HWND home(){
  label(L"My profiles",22,90,230,34,3);
  button(10,L"+   New profile",18,132,240);
- auto first=listBox(12,14,186,248,313,50);
+ auto first=listBox(12,14,186,248,313,59);
  for(auto&p:profiles)send(12,LB_ADDSTRING,0,(LPARAM)p.name.c_str());
  send(12,LB_SETCURSEL,selected);
  button(11,L"Import profile",18,517,240);
  button(516,L"Undo last switch",18,578,240);
  button(517,L"Reset all functions",18,631,240);
- label(L"",316,87,385,40,1,70);
- label(L"",703,99,118,28,2,518);
+ label(L"",316,87,315,40,1,70);
+ control(518,L"STATIC",L"",641,87,176,36,SS_OWNERDRAW);
  button(14,L"Edit profile",829,87,132);button(519,L"\u2026",971,87,52);
  control(515,L"STATIC",L"",316,145,706,175,SS_OWNERDRAW);
  label(L"",316,335,550,32,2,521);
  button(302,L"Edit displays",872,327,150);
  label(L"Profile actions",316,387,335,31,3);
  button(512,L"+   Add action",872,380,150);
- listBox(522,316,427,706,160,46);
+ listBox(522,316,427,706,159,52);
  label(L"",316,642,528,42,0,97);
  button(13,L"Apply profile",855,634,167);
  return first;
@@ -125,12 +125,15 @@ void overview(){
 }
 void drawDisplays(DRAWITEMSTRUCT&d){
  auto dc=d.hDC;auto r=d.rcItem;
- SetDCBrushColor(dc,side);FillRect(dc,&r,(HBRUSH)GetStockObject(DC_BRUSH));
+ visuals::fill(dc,r,paper);
+ visuals::rounded(dc,r,side,10,visuals::border());
+ for(int y=px(9);y<r.bottom-px(5);y+=px(14))
+   for(int x=px(9);x<r.right-px(5);x+=px(14))SetPixelV(dc,x,y,appearance::dark?RGB(73,82,85):RGB(198,211,212));
  SetBkMode(dc,TRANSPARENT);
  auto&p=profiles[selected];
  int count=int(monitors.size());
  if(!count){SetTextColor(dc,ink);DrawTextW(dc,L"No connected displays detected",-1,&r,DT_CENTER|DT_VCENTER|DT_SINGLELINE);return;}
- int cell=min(int(r.right)/count,px(194)),left=(r.right-cell*count)/2;
+ int cell=min(int(r.right)/count,px(page?148:202)),left=(r.right-cell*count)/2;
  for(int i=0;i<count;i++){
    auto&m=monitors[i];bool on=m.active,main=on&&!m.screen.x&&!m.screen.y;
    if(page&&configuring()){
@@ -139,15 +142,16 @@ void drawDisplays(DRAWITEMSTRUCT&d){
      on=main=false;
      for(auto&s:p.screens)if(s.id==m.screen.id){on=true;main=!s.x&&!s.y;}
    }
-   int width=max(1,cell-px(12)),height=min(int(r.bottom)-px(12),width*9/16);
-   int x=left+i*cell+px(6),y=(r.bottom-height)/2;
+   int width=min(max(1,cell-px(12)),px(page?(main?128:98):(main?190:146))),height=min(int(r.bottom)-px(12),width*9/16);
+   int x=left+i*cell+(cell-width)/2,y=(r.bottom-height)/2;
    RECT box{x,y,x+width,y+height};
-   SetDCBrushColor(dc,main?RGB(53,63,69):paper);FillRect(dc,&box,(HBRUSH)GetStockObject(DC_BRUSH));
-   SetDCBrushColor(dc,muted);FrameRect(dc,&box,(HBRUSH)GetStockObject(DC_BRUSH));
+   auto inactive=appearance::dark?RGB(47,51,55):RGB(237,242,243);
+   visuals::rounded(dc,box,main?RGB(29,72,71):on?paper:inactive,6,main?visuals::accent():muted,!on);
+   if(height<px(41)){visuals::text(dc,to_wstring(i+1),box,main?RGB(255,255,255):ink,2,DT_CENTER);continue;}
    SetTextColor(dc,main?RGB(255,255,255):on?ink:muted);
-   SelectObject(dc,fonts[3]);auto num=to_wstring(i+1);box.bottom-=px(18);
+   SelectObject(dc,fonts[page?3:1]);auto num=to_wstring(i+1);box.bottom-=px(18);
    DrawTextW(dc,num.c_str(),-1,&box,DT_CENTER|DT_SINGLELINE|DT_VCENTER);
-   SelectObject(dc,fonts[0]);OffsetRect(&box,0,px(22));
+   SelectObject(dc,fonts[4]);OffsetRect(&box,0,px(page?20:25));
    DrawTextW(dc,main?L"Primary":on?L"On":L"Off",-1,&box,DT_CENTER|DT_SINGLELINE|DT_VCENTER);
  }
 }
@@ -157,7 +161,8 @@ void settingsPage(){
  label(names[section-2],316,98,670,45,1);
  auto v=preferences();
  auto check=[](int id,S text,bool value,int y){
-   control(id,L"BUTTON",text,316,y,666,37,BS_AUTOCHECKBOX|WS_TABSTOP);
+   auto box=control(id,L"BUTTON",text,316,y,696,38,BS_AUTOCHECKBOX|WS_TABSTOP);
+   SetWindowSubclass(box,visuals::buttonProc,822,1);
    send(id,BM_SETCHECK,value?BST_CHECKED:BST_UNCHECKED);
  };
  switch(section){
@@ -201,7 +206,7 @@ void shortcutsPage(){
  button(550,L"Keyboard",18,91,239);button(532,L"Controller",18,141,239);button(87,L"Stream Deck",18,191,239);
  label(L"Keyboard shortcuts",316,98,665,45,1);
  label(L"Select a shortcut to change it.",316,151,640);
- control(101,L"LISTBOX",L"",316,193,695,241,LBS_NOTIFY|WS_VSCROLL|WS_HSCROLL|WS_TABSTOP|WS_BORDER);
+ listBox(101,316,193,695,241,40);
  int i=0;for(auto s:{L"Ctrl",L"Alt",L"Shift",L"Win"}){
    control(102+i,L"BUTTON",s,316+83*i,457,80,29,BS_AUTOCHECKBOX|WS_TABSTOP);i++;
  }

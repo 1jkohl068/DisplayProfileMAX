@@ -7,12 +7,13 @@ Profile draft;
 int selected = 0, active = 0, page = 0, indexEdit = -1;
 bool building = false, hasWarning = false;
 Devices devices, bluetooth;
-HFONT fonts[4];
+HFONT fonts[5];
 int dpi;
 int px(int x) { return MulDiv(x, dpi, 96); }
 COLORREF ink,muted,paper,side,selection;
 constexpr COLORREF teal=RGB(0,105,92);
 HBRUSH bg=(HBRUSH)GetStockObject(WHITE_BRUSH);
+#include "rounded.h"
 int shiftX=0,shiftY=0;
 HWND parentFor(int){return host;}
 HWND control(int id, LPCWSTR type, S s, int x, int y, int width, int height,
@@ -21,6 +22,8 @@ HWND control(int id, LPCWSTR type, S s, int x, int y, int width, int height,
                            px(x+shiftX), px(y+shiftY), px(width), px(height), host,
                            (HMENU)(INT_PTR)id, app, nullptr);
   SendMessageW(w, WM_SETFONT, (WPARAM)fonts[font], TRUE);
+  if(!_wcsicmp(type,L"BUTTON")&&(style&BS_TYPEMASK)==BS_OWNERDRAW)
+    SetWindowSubclass(w,visuals::buttonProc,822,0);
   return w;
 }
 void label(S s, int x, int y, int width, int height = 26, int font = 0,
@@ -131,8 +134,8 @@ void render() {
   bool dark=appearance::dark=preferences().dark;
   appearance::caption(host);
   paper=dark?appearance::surface:RGB(255,255,255);
-  side=dark?RGB(38,40,43):RGB(245,247,247);
-  selection=dark?RGB(65,67,71):RGB(222,225,226);
+  side=dark?RGB(38,40,43):RGB(246,248,248);
+  selection=dark?RGB(65,67,71):RGB(227,230,231);
   ink=dark?appearance::text:RGB(28,38,44);
   muted=dark?RGB(184,193,201):RGB(85,101,110);
   bg=dark?appearance::brush():(HBRUSH)GetStockObject(WHITE_BRUSH);
@@ -150,7 +153,7 @@ void render() {
     label(hasWarning ? L"Some actions failed. See the tray menu for details."
                      : showingReset ? L"Previous settings restored. Saved profiles are unchanged."
                      : L"Double-click a profile to apply it.",
-          316,603,690,24,0,71);
+          316,591,690,23,4,71);
     int resetKey=readSystemKeys()[0];
     S hint=resetKey&&SendMessageW(trayWindow(),boundMsg,resetKey,0)
       ? L"Use "+shortcut(resetKey)+L" to reset everything to default in case of a mistake."
@@ -465,7 +468,7 @@ void command(int id, int code) {
     if(updater::running&&id!=12)return;
     if(id==547){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);render();return;}
     if(id==82){chooseFeatures();return;}
-    if(id==85){info(L"DisplayProfile MAX Beta 0.9.6\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX 1.0.0 RC1\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if (id == 19) {
       updater::start();
@@ -656,72 +659,126 @@ void command(int id, int code) {
   render();
 }
 void draw(DRAWITEMSTRUCT &d) {
-  auto dc = d.hDC;
-  auto r = d.rcItem;
-  int id=d.CtlID;
+  using visuals::Icon;
+  auto dc=d.hDC;auto r=d.rcItem;int id=d.CtlID,cy=(r.top+r.bottom)/2;
   if(id>=210&&id<216&&walls::gallery){walls::gallery->drawTile(d);return;}
   if(id==515){drawDisplays(d);return;}
-  bool list=id==12||id==510||id==514||id==522;
-  bool primary=id==10||id==13||id==23||(id==22&&indexEdit<0)||id==551||id==554;
   bool down=d.itemState&ODS_SELECTED;
-  bool tab=id==500||id==80||id==89||id==598;
-  bool chosen=(id==500&&(!section||section>=8))||(id==80&&section==1)||(id==89&&section>=2&&section<=7);
-  bool nav=(id>=530&&id<=535&&section==id-528)||(id==550&&section==1);
-  COLORREF color=primary?(down?RGB(0,74,67):teal):down||nav?selection:tab||id==514||id==522?paper:side;
-  SetDCBrushColor(dc, color);
-  FillRect(dc, &r, (HBRUSH)GetStockObject(DC_BRUSH));
-  SetBkMode(dc, TRANSPARENT);
-  auto line = [&](S s, int font, COLORREF c, RECT box, UINT flags) {
-    SelectObject(dc, fonts[font]);
-    SetTextColor(dc, c);
-    DrawTextW(dc, s.c_str(), -1, &box,
-              flags | DT_SINGLELINE | DT_NOPREFIX | DT_END_ELLIPSIS);
-  };
-  if(chosen){
-    RECT rule=r;rule.top=rule.bottom-px(3);SetDCBrushColor(dc,appearance::dark?RGB(161,207,201):teal);
-    FillRect(dc,&rule,(HBRUSH)GetStockObject(DC_BRUSH));
-  }
-  if(list&&id!=12&&d.itemID<rows.size()){
-    int k=rows[d.itemID];auto box=r;box.left+=px(12);box.right-=px(9);
-    if(id==510)line(shortName(k),down?2:0,ink,box,DT_VCENTER);
-    else if(id==514){
-      box.top+=px(5);line(shortName(k),2,ink,box,DT_LEFT);
-      box.top+=px(23);line(featureInfo(k).help,0,muted,box,DT_LEFT);
+  bool disabled=d.itemState&ODS_DISABLED;
+  bool hovered=visuals::hot(d.hwndItem)&&!disabled;
+  auto accent=visuals::accent();
+  if(id==518||id==597){
+    visuals::fill(dc,r,paper);
+    if(id==518){
+      if(profiles[selected].key)visuals::keycaps(dc,shortcut(profiles[selected].key),r);
     }else{
-      box.right=px(226);line(k==Basics?L"No actions configured":shortName(k),2,ink,box,DT_VCENTER);
-      box.left=px(238);box.right=r.right-px(17);
-      line(k==Basics?L"Add an action":stepSummary(profiles[selected],k),0,muted,box,DT_RIGHT|DT_VCENTER);
+      visuals::text(dc,L"DisplayProfile",r,ink,2);
+      r.left+=visuals::measure(dc,L"DisplayProfile ",2);visuals::text(dc,L"MAX",r,accent,2);
     }
-    if(id!=510){auto rule=r;rule.top=rule.bottom-1;SetDCBrushColor(dc,selection);FillRect(dc,&rule,(HBRUSH)GetStockObject(DC_BRUSH));}
-  }else if (id==12 && d.itemID < profiles.size()) {
-    auto box = r;
-    box.left += px(14);
-    box.right -= px(8);
-    box.top += px(6);
-    auto &p = profiles[d.itemID];
-    line(p.name, down?2:0, ink, box, DT_LEFT);
-    box.top += px(24);
-    line((!showingReset && d.itemID == (UINT)active ? S(L"Active   ") : S()) + shortcut(p.key),
-         0, muted, box, DT_LEFT);
-  } else if(id>=560&&id<568){
-    const wchar_t* hints[]={L"Screens, HDR, brightness and layout",L"Speakers, microphones and Bluetooth",L"Launch, close, position and taskbars",L"Wallpapers, playback and sound",L"Steam, streaming and RGB",L"Theme, night light and sleep",L"Devices, apps and schedules",L"Delays, conditions and scripts"};
-    wchar_t name[80]{};GetWindowTextW(d.hwndItem,name,80);
-    auto box=r;box.left+=px(18);box.top+=px(17);box.right-=px(12);
-    line(name,2,d.itemState&ODS_DISABLED?muted:ink,box,DT_LEFT);
-    box.top+=px(26);line(hints[id-560],0,muted,box,DT_LEFT);
-  } else if (!list) {
-    wchar_t buf[128]{};
-    GetWindowTextW(d.hwndItem, buf, 128);
-    line(buf, (id>=530&&id<=535&&!nav)||(!chosen&&tab)?0:2,
-         d.itemState & ODS_DISABLED         ? RGB(144, 152, 152)
-         : primary                          ? RGB(255, 255, 255)
-         : (d.CtlID == 18 || d.CtlID == 16) ? (appearance::dark?RGB(253,156,148):RGB(155,53,45))
-                                            : ink,
-         r, DT_CENTER | DT_VCENTER);
+    return;
   }
-  if (d.itemState & ODS_FOCUS) {
-    InflateRect(&r, -3, -3);
-    DrawFocusRect(dc, &r);
+  if(id==12||id==510){
+    visuals::fill(dc,r,side);
+    RECT row=r;InflateRect(&row,-px(2),-px(3));
+    if(down)visuals::rounded(dc,row,selection,8);
+    row.left+=px(13);row.right-=px(12);
+    Icon symbol=Icon::profiles;
+    S name;
+    if(id==12&&d.itemID<profiles.size()){
+      auto&p=profiles[d.itemID];name=p.name;
+      symbol=!d.itemID?Icon::home:p.steam||uses(p,Controller)?Icon::game:uses(p,Streaming)?Icon::movie:
+        uses(p,Apps)?Icon::work:Icon::monitor;
+      if(!showingReset&&d.itemID==UINT(active)){
+        RECT pill{row.right-px(68),cy-px(12),row.right,cy+px(12)};
+        visuals::rounded(dc,pill,appearance::dark?RGB(32,78,67):RGB(225,243,234),12);
+        RECT dot{pill.left+px(9),cy-px(4),pill.left+px(17),cy+px(4)};
+        visuals::rounded(dc,dot,accent,4);pill.left+=px(21);
+        visuals::text(dc,L"Active",pill,accent,4);row.right-=px(75);
+      }
+    }else if(id==510&&d.itemID<rows.size()){
+      name=shortName(rows[d.itemID]);symbol=visuals::featureIcon(rows[d.itemID]);
+      if(down){row.right-=px(16);visuals::icon(dc,Icon::right,row.right,cy,ink,15);}
+    }else return;
+    visuals::icon(dc,symbol,row.left,cy,down?ink:muted,19);
+    row.left+=px(31);visuals::text(dc,name,row,ink,down?2:0);
+  }else if(id==514||id==522||id==101){
+    visuals::fill(dc,r,paper);
+    if(d.itemID==UINT(-1))return;
+    if(id!=101&&d.itemID>=rows.size())return;
+    auto box=r;InflateRect(&box,0,-px(1));
+    visuals::rounded(dc,box,down?selection:paper,7,visuals::border());
+    box.left+=px(15);box.right-=px(14);
+    if(id==101){
+      auto len=send(101,LB_GETTEXTLEN,d.itemID);
+      if(len<0||len>1024)return;
+      S value(len+1,L' ');send(101,LB_GETTEXT,d.itemID,(LPARAM)value.data());value.resize(len);
+      auto sep=value.rfind(L"     /     ");
+      visuals::icon(dc,d.itemID==0?Icon::refresh:d.itemID==3?Icon::undo:Icon::key,box.left,cy,muted);
+      box.left+=px(32);
+      if(sep!=S::npos){
+        auto caps=box;caps.left=box.right-px(230);visuals::keycaps(dc,value.substr(sep+11),caps);
+        box.right=caps.left-px(8);value.resize(sep);
+      }
+      visuals::text(dc,value,box,ink,down?2:0);
+    }else{
+      int k=rows[d.itemID];
+      visuals::icon(dc,k==Basics?Icon::plus:visuals::featureIcon(k),box.left,cy,muted,19);
+      visuals::icon(dc,Icon::right,box.right-px(15),cy,muted,15);
+      box.left+=px(33);box.right-=px(29);
+      if(id==514){
+        auto hint=box;box.bottom=cy;hint.top=cy;
+        visuals::text(dc,shortName(k),box,ink,2);
+        visuals::text(dc,featureInfo(k).help,hint,muted,4);
+      }else{
+        auto detail=box;box.right=box.left+px(226);detail.left=box.right+px(5);
+        visuals::text(dc,k==Basics?L"No actions configured":shortName(k),box,ink);
+        visuals::text(dc,k==Basics?L"Add an action":stepSummary(profiles[selected],k),detail,muted,0,DT_RIGHT);
+      }
+    }
+  }else if(id>=560&&id<568){
+    static constexpr Icon icons[]={Icon::monitor,Icon::sound,Icon::apps,Icon::wall,Icon::game,Icon::power,Icon::bolt,Icon::settings};
+    const wchar_t* hints[]={L"Layout, HDR and brightness",L"Speakers, microphones and Bluetooth",L"Apps, windows and taskbars",L"Wallpapers, playback and sound",L"Steam, streaming and RGB",L"Theme, night light and sleep",L"Devices, apps and schedules",L"Delays, conditions and scripts"};
+    wchar_t name[80]{};GetWindowTextW(d.hwndItem,name,80);
+    visuals::fill(dc,r,paper);visuals::rounded(dc,r,down?selection:hovered?side:paper,10,hovered?accent:visuals::border());
+    visuals::icon(dc,icons[id-560],px(15),cy,disabled?muted:accent,21);
+    visuals::icon(dc,Icon::right,r.right-px(29),cy,muted,15);
+    auto box=r;box.left+=px(50);box.top+=px(17);box.right-=px(34);box.bottom=cy;
+    visuals::text(dc,name,box,disabled?muted:ink,2);
+    box.top=cy;box.bottom+=px(25);visuals::text(dc,hints[id-560],box,muted,4);
+  }else{
+    RECT pos{};GetWindowRect(d.hwndItem,&pos);MapWindowPoints(nullptr,host,(POINT*)&pos,2);
+    bool rail=pos.left<px(278)&&pos.top>=px(66);
+    bool tab=id==500||id==80||id==89;
+    bool chosen=(id==500&&(!section||section>=8))||(id==80&&section==1)||(id==89&&section>=2&&section<=7);
+    bool nav=rail&&((id>=530&&id<=535&&section==id-528)||(id==550&&section==1));
+    bool primary=id==10||id==13||id==23||(id==22&&indexEdit<0)||id==551||id==554||id==501||id==145;
+    bool link=id==512||id==302||id==20||id==552||id==598||id==520;
+    auto base=rail?side:paper;
+    visuals::fill(dc,r,base);
+    if(primary)visuals::rounded(dc,r,disabled?muted:down?RGB(5,78,67):hovered?RGB(4,130,108):teal,7);
+    else if(down||nav||hovered)visuals::rounded(dc,r,down||nav?selection:visuals::hover(),7);
+    else if(!rail&&!link&&!tab)visuals::rounded(dc,r,paper,7,visuals::border());
+    if(chosen){RECT line=r;line.top=line.bottom-px(3);visuals::fill(dc,line,accent);}
+    auto color=primary?RGB(255,255,255):disabled?muted:chosen||id==512||id==302||id==20||id==552?accent:
+      id==18||id==16?(appearance::dark?RGB(253,156,148):RGB(155,53,45)):nav?ink:tab||rail||id==598?muted:ink;
+    wchar_t buf[160]{};GetWindowTextW(d.hwndItem,buf,160);
+    S name=buf;
+    int font=chosen||nav||primary||id==512||id==302?2:0;
+    static const map<int,Icon> glyphs={{500,Icon::profiles},{80,Icon::key},{89,Icon::settings},{598,Icon::help},
+      {10,Icon::plus},{11,Icon::in},{13,Icon::check},{14,Icon::edit},{20,Icon::left},{23,Icon::check},
+      {512,Icon::plus},{513,Icon::clock},{516,Icon::undo},{517,Icon::refresh},{530,Icon::settings},
+      {531,Icon::list},{532,Icon::game},{533,Icon::apps},{534,Icon::folder},{535,Icon::help},{550,Icon::key},
+      {552,Icon::left},{19,Icon::refresh},{90,Icon::copy},{87,Icon::apps}};
+    auto symbol=glyphs.find(id);bool hasIcon=symbol!=glyphs.end();
+    if(hasIcon&&!name.empty()&&(name.front()==L'+'||name.front()==0x2039))name.erase(0,name.find_first_not_of(L" ",1));
+    int gap=px(rail?31:24);
+    auto box=r;
+    box.left=rail&&!primary?px(15):max(0,int(r.right-visuals::measure(dc,name,font)-(hasIcon?gap:0))/2);
+    if(hasIcon){visuals::icon(dc,symbol->second,box.left,cy,color,rail?19:17);box.left+=gap;}
+    visuals::text(dc,name,box,color,font);
+  }
+  if((d.itemState&ODS_FOCUS)&&!(d.itemState&ODS_NOFOCUSRECT)){
+    InflateRect(&r,-px(4),-px(4));DrawFocusRect(dc,&r);
   }
 }
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
@@ -774,8 +831,11 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if(m==WM_ERASEBKGND){
     auto dc=(HDC)a;RECT r{};GetClientRect(w,&r);FillRect(dc,&r,bg);
     RECT rail{0,px(66),px(278),r.bottom};SetDCBrushColor(dc,side);FillRect(dc,&rail,(HBRUSH)GetStockObject(DC_BRUSH));
-    SetDCBrushColor(dc,selection);
-    for(int y:{65,620}){RECT line{0,px(y),r.right,px(y)+1};FillRect(dc,&line,(HBRUSH)GetStockObject(DC_BRUSH));}
+    visuals::fill(dc,{0,px(65),r.right,px(65)+1},visuals::border());
+    visuals::fill(dc,{px(277),px(66),px(277)+1,r.bottom},visuals::border());
+    visuals::fill(dc,{px(278),px(620),r.right,px(620)+1},visuals::border());
+    if(!page&&!section)visuals::fill(dc,{px(21),px(563),px(255),px(563)+1},visuals::border());
+    if(page&&section!=9)visuals::fill(dc,{px(21),px(620),px(255),px(620)+1},visuals::border());
     return 1;
   }
   if (m == WM_COMMAND) {
@@ -810,7 +870,9 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     return 0;
   }
   if (m == WM_DRAWITEM) {
+    auto dc=((DRAWITEMSTRUCT*)b)->hDC;int saved=SaveDC(dc);
     draw(*(DRAWITEMSTRUCT *)b);
+    RestoreDC(dc,saved);
     return TRUE;
   }
   if (m == WM_MEASUREITEM) {
@@ -819,7 +881,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   }
   if(m==WM_CTLCOLORLISTBOX||m==WM_CTLCOLOREDIT){
     auto dc=(HDC)a;auto id=GetDlgCtrlID((HWND)b);
-    auto c=(id==12||id==510)?side:appearance::dark?appearance::field:paper;
+    auto c=(id==12||id==510)?side:(id==522||id==514||(id==101&&section==1))?paper:appearance::dark?appearance::field:paper;
     SetDCBrushColor(dc,c);SetBkColor(dc,c);SetTextColor(dc,ink);
     return (LRESULT)GetStockObject(DC_BRUSH);
   }
@@ -921,16 +983,18 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   dpi = min((int)GetDpiForSystem(),
             max(72, (int)min((work.bottom - work.top - 60) * 96 / 696,
                              (work.right - work.left - 28) * 96 / 1060)));
-  int sizes[] = {15, 30, 15, 20};
-  for (int i = 0; i < 4; i++)
+  visuals::Rendering graphics;
+  if(!graphics.token){info(L"Windows graphics initialization failed.");return 1;}
+  int sizes[] = {15, 30, 15, 20, 13};
+  for (int i = 0; i < 5; i++)
     fonts[i] =
-        CreateFontW(-px(sizes[i]), 0, 0, 0, i ? 600 : 400, 0, 0, 0,
+        CreateFontW(-px(sizes[i]), 0, 0, 0, (i&&i!=4) ? 600 : 400, 0, 0, 0,
                     DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");
   DWORD style = WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_CLIPCHILDREN;
   RECT r{0, 0, px(1060), px(696)};
   AdjustWindowRect(&r, style, FALSE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.6 - Portable":L"DisplayProfile MAX Beta 0.9.6", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX 1.0.0 RC1 - Portable":L"DisplayProfile MAX 1.0.0 RC1", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);
@@ -961,6 +1025,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
     }
   }
   walls::gallery.reset();
+  for(auto font:fonts)DeleteObject(font);
   CoUninitialize();
   return 0;
 }

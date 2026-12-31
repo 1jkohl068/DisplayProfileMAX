@@ -53,12 +53,16 @@ struct Browser{
  void drawTile(DRAWITEMSTRUCT&d){
    int i=start+int(d.CtlID)-210;if(i<0||i>=int(filtered.size()))return;
    auto&item=all[filtered[i]];auto r=d.rcItem;
-   FillRect(d.hDC,&r,appearance::dark?appearance::brush(true):GetSysColorBrush(COLOR_WINDOW));
+   visuals::fill(d.hDC,r,paper);
+   visuals::rounded(d.hDC,r,side,8,selected==i?visuals::accent():visuals::border());
+   int clip=SaveDC(d.hDC);
+   auto region=CreateRoundRectRgn(px(2),px(2),r.right-px(1),r.bottom-px(1),px(14),px(14));
+   ExtSelectClipRgn(d.hDC,region,RGN_AND);DeleteObject(region);
    int h=r.bottom-px(27);
    error_code ec;
    SetBkMode(d.hDC,TRANSPARENT);SetTextColor(d.hDC,muted);
    DrawTextW(d.hDC,L"Preview unavailable",-1,&r,DT_CENTER|DT_SINGLELINE|DT_VCENTER);
-   if(token&&!item.preview.empty()&&fs::file_size(item.preview,ec)<=16*1024*1024&&!ec){
+   if(!item.preview.empty()&&fs::file_size(item.preview,ec)<=16*1024*1024&&!ec){
      Gdiplus::Image image(item.preview.c_str());
      if(image.GetLastStatus()==Gdiplus::Ok&&image.GetWidth()&&image.GetHeight()&&uint64_t(image.GetWidth())*image.GetHeight()<=16777216){
        Gdiplus::Graphics g(d.hDC);
@@ -71,12 +75,16 @@ struct Browser{
    RECT label=r;label.top=h;InflateRect(&label,-4,0);
    SetTextColor(d.hDC,ink);SetBkMode(d.hDC,TRANSPARENT);
    DrawTextW(d.hDC,item.title.c_str(),-1,&label,DT_CENTER|DT_VCENTER|DT_SINGLELINE|DT_END_ELLIPSIS|DT_NOPREFIX);
-   if(selected==i)FrameRect(d.hDC,&r,(HBRUSH)GetStockObject(GRAY_BRUSH));
+   RestoreDC(d.hDC,clip);
+   if(selected==i){
+     RECT badge{r.right-px(30),px(6),r.right-px(6),px(30)};
+     visuals::rounded(d.hDC,badge,teal,12);visuals::icon(d.hDC,visuals::Icon::check,badge.left+px(4),px(18),RGB(255,255,255),16);
+   }
    if(d.itemState&(ODS_FOCUS|ODS_SELECTED))DrawFocusRect(d.hDC,&r);
  }
- ULONG_PTR token=0;
+
  int selected=-1;
- ~Browser(){if(token)Gdiplus::GdiplusShutdown(token);}
+
  void filter(){
    auto query=textOf(201);
    start=0;filtered.clear();selected=-1;
@@ -93,8 +101,7 @@ struct Browser{
    show(host);
  }
  void open(){
-   Gdiplus::GdiplusStartupInput options;
-   if(Gdiplus::GdiplusStartup(&token,&options,nullptr)!=Gdiplus::Ok){token=0;return;}
+
    auto old=SetCursor(LoadCursorW(nullptr,IDC_WAIT));
    try{scan();}catch(const std::exception&){info(L"Some wallpaper projects could not be read.",host);}
    SetCursor(old);

@@ -5,8 +5,9 @@
 #include <algorithm>
 namespace releases {
 using namespace std;
-constexpr char currentVersion[] = "0.9.6";
-using Version = array<int, 3>;
+constexpr char currentVersion[] = "1.0.0-rc.1";
+// Stable sorts after every release candidate of the same version.
+using Version = array<int, 4>;
 bool parseVersion(string s, Version &v) {
   if (!s.empty() && s.front() == 'v')
     s.erase(0, 1);
@@ -25,7 +26,19 @@ bool parseVersion(string s, Version &v) {
       return false;
     v[k] = n;
   }
-  return i == s.size();
+  v[3]=0;
+  if(i==s.size())return true;
+  if(s.compare(i,4,"-rc.")!=0)return false;
+  i+=4;
+  if(i==s.size()||s[i]=='0'||s.size()-i>5)return false;
+  int rc=0;
+  for(;i<s.size();i++){
+    if(s[i]<'0'||s[i]>'9')return false;
+    rc=rc*10+s[i]-'0';
+  }
+  if(rc>65535)return false;
+  v[3]=rc-65536;
+  return true;
 }
 struct Release {
   string tag, digest;
@@ -135,12 +148,14 @@ inline bool selectUpdate(const string&json,Version installed,Release&best){
    Release r;
    if(!metadata(json.substr(start,i-start+1),r)||r.draft)continue;
    string tag=r.tag;
-   if(r.beta){
-     if(installed[0]>=1||tag.size()<6||tag.substr(tag.size()-5)!="-beta")continue;
-     tag.resize(tag.size()-5);
-   }
+   bool betaTag=tag.size()>5&&tag.substr(tag.size()-5)=="-beta";
+   if(betaTag)tag.resize(tag.size()-5);
    Version v{};
-   if(!parseVersion(tag,v)||(r.beta&&v[0]>=1))continue;
+   if(!parseVersion(tag,v))continue;
+   if(betaTag&&(v[0]>=1||v[3]))continue;
+   if(r.beta!=(betaTag||v[3]<0))continue;
+   if(r.beta&&installed[0]>=1&&!installed[3])continue;
+   if(v[3]&&installed[3]&&!equal(v.begin(),v.begin()+3,installed.begin()))continue;
    if(v>highest||(v==highest&&best.beta&&!r.beta)){highest=v;best=r;}
  }
  return !quote&&!depth;
