@@ -5,9 +5,16 @@ inline constexpr const wchar_t *categoryNames[]={
  L"Gaming & media",L"Windows & power",L"Automatic switching",L"Advanced"
 };
 inline constexpr int groupCount=sizeof(categoryNames)/sizeof(*categoryNames);
+// Transient navigation page. Never serialize this as an action.
+constexpr int ChooseFeature = -1000;
+inline vector<int> builderPages(const Order& order,const Profile& p,bool wall,bool creating){
+ auto result=stepsFor(order,p,wall);
+ if(creating && result.size()==2)result.insert(result.begin()+1,ChooseFeature);
+ return result;
+}
 inline int groupFor(int k){
  switch(k){
- case Basics:case Review:return -1;
+ case ChooseFeature:case Basics:case Review:return -1;
  case Displays:case Brightness:case Hdr:case ModeOverride:return 0;
  case Sound:case MicInput:case Volume:case Bluetooth:return 1;
  case Apps:case WindowPos:case Taskbar:return 2;

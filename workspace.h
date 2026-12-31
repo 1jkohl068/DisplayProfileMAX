@@ -9,6 +9,7 @@ Manager manager{};
 vector<int> rows;
 S shortName(int k){
  switch(k){
+ case ChooseFeature:return L"Choose a feature";
  case Apps:return L"Applications";
  case Displays:return L"Displays";
  case Steam:return L"Steam";
@@ -129,7 +130,7 @@ void editorFrame(){
    button(22,L"Save",421,634,105);
  }else{
    if(page!=Basics)button(21,L"Back",411,634,103);
-   button(22,page==Review?L"Save profile":L"Next",527,634,174);
+   button(22,page==Review?L"Save profile":page==ChooseFeature&&steps.size()==3?L"Review profile":L"Next",527,634,174);
  }
  shiftX=0;shiftY=page==Displays?164:74;
  if(page==Displays){shiftY=0;control(515,L"STATIC",L"",36,169,640,89,SS_OWNERDRAW);shiftY=164;}
@@ -202,7 +203,7 @@ void drawDisplays(DRAWITEMSTRUCT&d){
 }
 bool storeOrder(const Order& next){
  if(!validOrder(next)||!writeData(featureFile(),next.data(),sizeof(next))){
-   info(L"Couldn't save profile defaults.",host);return false;
+   info(L"Couldn't save Guided Steps.",host);return false;
  }
  order=next;
  return true;
@@ -252,13 +253,13 @@ void settingsSwitch(int id,S text,bool value,int y){
  SetWindowSubclass(box,visuals::buttonProc,822,1);
  send(id,BM_SETCHECK,value?BST_CHECKED:BST_UNCHECKED);
 }
-void profileDefaults(bool wall){
+void guidedSteps(bool wall){
  label(L"Choose the steps shown by Next in new profiles. All actions stay available in the sidebar.",316,150,695,46);
  control(620,L"COMBOBOX",L"",316,199,362,335,CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL);
  for(auto group:categoryNames)send(620,CB_ADDSTRING,0,(LPARAM)group);
  send(620,CB_ADDSTRING,0,(LPARAM)L"Guided step order");
  send(620,CB_SETCURSEL,defaultsGroup);
- button(622,L"Reset step defaults",802,194,210);
+ button(622,L"Clear guided steps",802,194,210);
  if(defaultsGroup==groupCount){
    label(L"Drag a step or use Alt + Up / Down. Conditions and delays always come just before Review.",316,244,691,48);
    auto list=control(621,L"LISTBOX",L"",316,294,691,244,WS_TABSTOP|WS_VSCROLL|LBS_NOINTEGRALHEIGHT|WS_BORDER);
@@ -326,7 +327,7 @@ bool settingsCommand(int id,int code){
 }
 
 void settingsPage(){
- const wchar_t* names[]={L"General",L"Profile defaults",L"Steam & controllers",L"Integrations",L"Backups & imports",L"Help & diagnostics"};
+ const wchar_t* names[]={L"General",L"Guided Steps",L"Steam & controllers",L"Integrations",L"Backups & imports",L"Help & diagnostics"};
  for(int i=0;i<6;i++)button(530+i,names[i],19,91+i*49,238);
  label(names[section-2],316,98,670,45,1);
  auto v=preferences();
@@ -342,7 +343,7 @@ void settingsPage(){
    label(L"Display safety",316,430,500,28,2);
    check(543,L"Confirm display changes before keeping them",v.confirm,462);
    check(544,L"Wait for displays to stabilize before continuing",v.stabilize,505);break;
- case 3:profileDefaults(v.wall);break;
+ case 3:guidedSteps(v.wall);break;
  case 4:{
    check(545,L"Close Steam Big Picture when switching to Leave unchanged",v.steam,170);
    label(L"Steam Controller",316,239,650,27,2);
@@ -411,7 +412,8 @@ void addPage(){
  button(552,L"\u2039   Back to editing",18,87,241);
  label(draft.name,23,154,238,32,2);
  label(L"Choose a category or search for a setting. Enable Wallpaper Engine in Settings to use it here.",23,201,225,142);
- label(L"Add an action",316,94,655,42,1);
+ label(L"Add an action",316,94,450,42,1);
+ button(555,L"Apply profile",829,94,177);
  searchField(316,155,690);listBox(514,316,207,698,386,60);
  for(int i=0;i<8;i++)control(560+i,L"BUTTON",categoryNames[i],316+i%2*355,207+i/2*98,341,84,BS_OWNERDRAW|WS_TABSTOP,2);
  EnableWindow(GetDlgItem(host,563),preferences().wall);
@@ -424,5 +426,6 @@ void overflow(){
  button(90,L"Duplicate profile",316,205,223);button(15,L"Export profile",555,205,223);
  button(87,L"Stream Deck shortcut",316,262,223);button(16,L"Delete profile",555,262,223);
  EnableWindow(GetDlgItem(host,16),selected!=0);
- button(531,L"Profile defaults",316,354,223);button(534,L"Backups & imports",555,354,223);
+ button(556,L"Add profile action...",316,315,223);
+ button(531,L"Guided Steps",316,364,223);button(534,L"Backups & imports",555,364,223);
 }

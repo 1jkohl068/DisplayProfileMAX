@@ -182,6 +182,15 @@ void render() {
                   L"settings alone.",
             36, 334, 636, 70);
     }
+    if(page==ChooseFeature){
+      label(L"Select a feature from the list on the right, or start with one of these suggestions.",36,112,652,60);
+      button(300+Displays,L"Displays",36,192,304);
+      button(300+Sound,L"Choose audio output",355,192,304);
+      button(300+Volume,L"Set app volume",36,244,304);
+      button(300+ScreenTime,L"Screen timeout",355,244,304);
+      label(L"Want the same steps every time?",36,334,644,32,2);
+      label(L"Go to Settings \u2192 Guided Steps to choose which features appear when you press Next in a new profile.",36,370,644,76);
+    }
     if (page == 2)
       showDisplays();
     if (page == 3) {
@@ -413,6 +422,7 @@ void command(int id, int code) {
   }
   if(id==511&&code==EN_CHANGE){category=-1;populate(section==9?514:510,textOf(511));return;}
   if(section==9){
+    if(id==555){includeStep(Chain);page=Chain;section=0;render();return;}
     if(id>=560&&id<=567){category=id-560;populate(514);SetFocus(GetDlgItem(host,514));return;}
     if(id==553&&(category>=0||!textOf(511).empty())){category=-1;SetDlgItemTextW(host,511,L"");populate(514);return;}
     if(id==552||id==553){section=0;render();return;}
@@ -463,11 +473,12 @@ void command(int id, int code) {
       int row=send(522,LB_GETCURSEL);if(row<0||row>=int(rows.size()))return;
       target=rows[row];add=target==Basics;id=14;
     }
+    if(id==556){target=Chain;id=14;}
     if(id==302){target=Displays;id=14;}
     if(add)id=14;
     if(id==86){PostMessageW(host,WM_CLOSE,0,0);return;}
     if(updater::running&&id!=12)return;
-    if(id==85){info(L"DisplayProfile MAX 1.0.0 RC2\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX 1.0.0 RC3\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if (id == 19) {
       updater::start();
@@ -1014,7 +1025,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(1060), px(696)};
   AdjustWindowRect(&r, style, FALSE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX 1.0.0 RC2 - Portable":L"DisplayProfile MAX 1.0.0 RC2", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX 1.0.0 RC3 - Portable":L"DisplayProfile MAX 1.0.0 RC3", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);

@@ -3,7 +3,8 @@ namespace devices {
 set<S> screens,candidate;
 set<HANDLE> slots,online;
 set<pair<USHORT,USHORT>> watching;
-bool enabled=false,connected=false;
+bool enabled=false;
+PuckEdges puck;
 set<S> present(){
  set<S> ids;for(auto&m:detect())ids.insert(m.screen.id);return ids;
 }
@@ -22,7 +23,9 @@ void displaysChanged(){
 void state(HANDLE h,bool on){
  bool was=!online.empty();
  if(on)online.insert(h);else online.erase(h);
- if(was!=!online.empty())SetTimer(host,99,350,nullptr);
+ if(was==!online.empty())return;
+ if(puck.observe(!online.empty(),GetTickCount64()))SetTimer(host,99,350,nullptr);
+ else KillTimer(host,99);
 }
 // Watch Valve HID collections only. A plugged-in receiver is not evidence
 // that a controller is awake. No HID writes or exclusive handles.
@@ -71,10 +74,12 @@ void input(HRAWINPUT h){
 }
 void configure(){
  for(int n:{97,98,99})KillTimer(host,n);
+ bool wasEnabled=enabled;
  enabled=preferences().puck;
- if(!enabled){connected=false;online.clear();}
+ if(!enabled){puck={};online.clear();}
+ else if(!wasEnabled)puck.start(GetTickCount64());
  scan();
- if(enabled){SetTimer(host,98,2000,nullptr);if(connected!=!online.empty())SetTimer(host,99,350,nullptr);}
+ if(enabled){SetTimer(host,98,2000,nullptr);if(puck.observe(!online.empty(),GetTickCount64()))SetTimer(host,99,350,nullptr);}
  if(any_of(profiles.begin(),profiles.end(),[](auto&p){return uses(p,DisplayEvent);})){
    screens=present();candidate.clear();SetTimer(host,97,1500,nullptr);
  }
@@ -82,9 +87,9 @@ void configure(){
 void edge(){
  if(busy)return;
  KillTimer(host,99);
- if(!enabled||connected==!online.empty())return;
- connected=!online.empty();auto v=preferences();
- if(v.puck)activate(named(profiles,connected?v.connected:v.disconnected));
+ if(!enabled||!puck.commit(!online.empty()))return;
+ auto v=preferences();
+ if(v.puck)activate(named(profiles,puck.connected?v.connected:v.disconnected));
 }
 }
 void configureAll(){automatic::configure();devices::configure();}

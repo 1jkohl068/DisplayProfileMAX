@@ -9,6 +9,6 @@ Profile original;
 void beginBuilder(){
   original=draft;
   expanded.clear();
-  steps=stepsFor(order,draft,preferences().wall);
+  steps=builderPages(order,draft,preferences().wall,indexEdit<0);
   page=Basics;
 }

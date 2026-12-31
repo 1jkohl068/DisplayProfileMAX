@@ -1,13 +1,19 @@
-# DisplayProfile MAX 1.0.0 RC2 testing checklist
+# RC3 Windows test checklist
 
-Use the portable package for isolated testing on Windows 11 x64.
+Exit the tray app and extract the portable ZIP in a fresh writable directory. Launch DisplayProfileMAX.exe. Test profiles can change real Windows settings.
 
-Exit the installed tray app first. Extract the portable version to a separate writable folder, leave Portable.txt next to both programs and launch DisplayProfileMAX.exe. The portable version uses its own Data folder. Switching a profile still changes real system settings. Back up the installed version before testing. Use a copy of a trusted backup for migration tests. Keep the original for reverting to the released app.
+- Start a new profile and press Next. Test all four suggestions, sidebar search, Back and Review. Save a blank profile. Enable two Guided Steps, change their order and check the next new profile after restarting. Clear the steps and verify existing profiles remain intact.
+- Open the app picker. Confirm it starts on Running apps. Select Installed apps, type during loading, refresh, switch sources repeatedly and cancel during loading. Reopen and test Browse. Try a local app that is closed, check the path, save and apply. Verify an unselected app path never appears in the exported profile or new diagnostic entries.
+- Test an upgrade with a saved step order, then restore a backup from RC2.
+
+1. Close Steam to its tray icon. Apply a profile with Open app → Steam.exe and the foreground checkbox off. Verify the main window appears. Repeat with the checkbox on and with Steam → Open Steam. Check for a single Steam client. Try a minimized window and a fully closed client too.
+2. Enable controller detection, assign different profiles to each event and keep the controller on while exiting and restarting the tray. The initial connection should not switch profiles. After three seconds, turn the controller off and on again. Check for a single switch at each transition. During the first three seconds, changes are only used to establish the starting state.
+3. Set up three profiles with distinct, reversible actions. Under Add an action → Apply profile, link the first to the second and the second to the third. Apply the first and verify the third becomes active. Undo once. Try a condition that skips the third, then try introducing a loop and verify that saving is blocked.
 
 ## Suggested checks
 
 1. Verify that the reset shortcut shown under Profiles is available. Start with a harmless profile. Test Save, Save and apply, double-click, hotkeys, tray switching, Undo last switch and Reset all functions. Close just the editor and try the hotkeys again.
-2. Under Settings → General enable dark mode. Try the import prompt, display countdown, app picker, Profile defaults, warnings and tray menu. Check at 100%, 125% and 150% scaling. Restart both programs and check persistence. Windows controls file dialogs and system notifications.
+2. Under Settings → General enable dark mode. Try the import prompt, display countdown, app picker, Guided Steps, warnings and tray menu. Check at 100%, 125% and 150% scaling. Restart both programs and check persistence. Windows controls file dialogs and system notifications.
 3. Open Add action → Apps & windows → Taskbar visibility. First hide only a secondary taskbar. Set the other display to Show. Verify both after applying, undoing, resetting, switching primary displays and exiting the tray. Leave unchanged removes only that display's instruction. Windows must already provide each taskbar. Mirrored or unavailable screens may be skipped. Explorer can recreate a taskbar and override visibility. Hiding does not change auto-hide or reclaim desktop work area.
 4. Export a profile with punctuation in its name and save a full backup. Check suggested filenames, overwrite warnings and cancellation. Restore an old backup and compare its shortcuts, rules and feature order. Older versions may not read newly saved data.
 5. Enable Wallpaper Engine under Settings → Integrations. Try an empty library, missing previews, search, paging, changing displays and cancelling edits. Selecting a thumbnail should never send a command to Wallpaper Engine. Choose Use wallpaper, save, then apply explicitly to test the integration.
@@ -15,4 +21,4 @@ Exit the installed tray app first. Extract the portable version to a separate wr
 
 7. On both creation and editing screens, open a category on the right, select a setting, and change categories. Search for a setting inside a collapsed category. Clear the search and verify the draft survives. Try the arrow keys, Enter and Space.
 8. In Settings, change the Steam Controller assignments, then disable and re-enable detection. Browse to a Wallpaper Engine executable and return to automatic detection. Verify the old Options window never opens.
-9. Under Profile defaults, change the guided steps and drag them into a different order. Restart and verify Next follows that order. Select an omitted action in the sidebar, save the profile, and check that resetting the guided defaults keeps that profile intact.
+9. Under Guided Steps, change the guided steps and drag them into a different order. Restart and verify Next follows that order. Select an omitted action in the sidebar, save the profile, and check that resetting the guided defaults keeps that profile intact.

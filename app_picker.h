@@ -1,6 +1,53 @@
 #pragma once
 #include "processes.h"
+#include "installed_apps.h"
 struct AppPicker {
+  bool installed=false,loading=false;
+  shared_ptr<installedApps::Scan> scan;
+  installedApps::Catalog names;
+  void stop(HWND w){
+    KillTimer(w,501);
+    if(scan)scan->cancel=true;
+    scan.reset();
+    loading=false;
+  }
+  void showSource(HWND w,bool useInstalled,bool reload=false){
+    if(expanded)expand(w);
+    installed=useInstalled;
+    CheckRadioButton(w,111,112,installed?112:111);
+    ShowWindow(GetDlgItem(w,107),installed?SW_HIDE:SW_SHOW);
+    if(!installed){
+      stop(w);
+      refresh();
+    }else{
+      apps.clear();
+      complete=true;
+      if(reload)names.clear();
+      if(names.empty()&&!loading){
+        scan=make_shared<installedApps::Scan>();
+        loading=SetTimer(w,501,60,nullptr)!=0;
+        if(loading){
+          try { std::thread([job=scan]{job->run();}).detach(); }
+          catch(const std::system_error&){stop(w);}
+        }
+        complete=loading;
+      }else if(!loading){
+        for(auto& [path,name]:names)apps.push_back({path,{},false});
+        stable_sort(apps.begin(),apps.end(),[&](const auto& a,const auto& b){
+          return appswitch::IgnoreCase{}(names.at(a.file),names.at(b.file));
+        });
+      }
+    }
+    EnableWindow(GetDlgItem(w,102),!loading);
+    filter(w);
+  }
+  void poll(HWND w){
+    if(!loading||!scan->done)return;
+    names=std::move(scan->results);
+    stop(w);
+    if(!names.empty())showSource(w,true);
+    else {EnableWindow(GetDlgItem(w,102),TRUE);filter(w);}
+  }
   S title, choice;
   bool closing=false,expanded=false,opening=false;
   vector<appswitch::Group> apps;
@@ -68,7 +115,7 @@ struct AppPicker {
     SetDlgItemTextW(w, 105, valid ? apps[i].file.c_str() : L"");
     SetDlgItemTextW(
         w, 104,
-        valid ? L"Executable path"
+        loading ? L"Finding local desktop apps..." : valid ? L"Executable path"
         : !complete
             ? L"Try Refresh or Browse."
             : L"No matches. Try Browse.");
@@ -82,10 +129,10 @@ struct AppPicker {
     int count = 0;
     for (int i = 0; i < (int)apps.size(); i++) {
       auto &[file, members, visible] = apps[i];
-      if (*q &&
+      if (*q && (!installed || FindStringOrdinal(FIND_FROMSTART,names.at(file).c_str(),-1,q,-1,TRUE)<0) &&
           FindStringOrdinal(FIND_FROMSTART, file.c_str(), -1, q, -1, TRUE) < 0)
         continue;
-      S text=leaf(file)+L"    "+to_wstring(members.size())+(members.size()==1?L" process":L" processes")+(visible ? L"" : L"    (background)");
+      S text=installed?names.at(file)+L"    /    "+leaf(file):leaf(file)+L"    "+to_wstring(members.size())+(members.size()==1?L" process":L" processes")+(visible ? L"" : L"    (background)");
       int row = SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)text.c_str());
       if (row >= 0) {
         SendMessageW(list, LB_SETITEMDATA, row, i);
@@ -97,7 +144,7 @@ struct AppPicker {
     SendMessageW(list, WM_SETREDRAW, TRUE, 0);
     InvalidateRect(list, nullptr, TRUE);
     SetDlgItemTextW(w, 110,
-                    (L"Running apps   (" + to_wstring(count) + L")").c_str());
+                    loading?L"Loading...":(to_wstring(count)+L" results").c_str());
     details(w);
   }
   static INT_PTR CALLBACK dialog(HWND w, UINT m, WPARAM a, LPARAM b) {
@@ -110,8 +157,7 @@ struct AppPicker {
                           (LPARAM)L"Search by app name or path");
       SendDlgItemMessageW(w, 101, EM_SETLIMITTEXT, 255, 0);
       ShowWindow(GetDlgItem(w,108),SW_HIDE);
-      picker.refresh();
-      picker.filter(w);
+      picker.showSource(w,false);
       SetFocus(GetDlgItem(w, 101));
       return FALSE;
     }
@@ -119,20 +165,24 @@ struct AppPicker {
       EndDialog(w, IDCANCEL);
       return TRUE;
     }
-    if (m != WM_COMMAND)
-      return FALSE;
+
     auto self = (AppPicker *)GetWindowLongPtrW(w, DWLP_USER);
     if (!self)
       return FALSE;
+    if(m==WM_DESTROY){self->stop(w);return FALSE;}
+    if(m==WM_TIMER&&a==501){self->poll(w);return TRUE;}
+    if(m!=WM_COMMAND)return FALSE;
     int id = LOWORD(a), code = HIWORD(a);
     if (id == IDCANCEL)
       EndDialog(w, IDCANCEL);
     else if (id == 101 && code == EN_CHANGE)
       self->filter(w);
-    else if(id==107)self->expand(w);
+    else if((id==111||id==112)&&code==BN_CLICKED){
+      if(self->installed!=(id==112))self->showSource(w,id==112);
+    }
+    else if(id==107&&!self->installed)self->expand(w);
     else if (id == 102) {
-      self->refresh();
-      self->filter(w);
+      self->showSource(w,self->installed,true);
     } else if (id == 103 && code == LBN_SELCHANGE)
       self->details(w);
     else if (id == 106) {

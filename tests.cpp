@@ -6,6 +6,7 @@
 #include "import_preview.h"
 #include "profiles.h"
 #include "app_groups.h"
+#include "installed_apps.h"
 #include "placement.h"
 #include "release.h"
 #include <cassert>
@@ -71,7 +72,7 @@ void beta9(){
  auto order=defaultOrder();
  for(int k:{Temporary,ThemeMode,NightMode,Wallpaper,DisplayEvent,Chain,Condition})
    assert(find(order.begin(),order.end(),-k)!=order.end());
- *find(order.begin(),order.end(),-Wallpaper)=Wallpaper;
+ for(int k:{Streaming,ScreenTime,Delay,Wallpaper})*find(order.begin(),order.end(),-k)=k;
  auto pages=stepsFor(order,{});assert(find(pages.begin(),pages.end(),Wallpaper)==pages.end());
  auto with=stepsFor(order,{},true);
  assert(with.size()==pages.size()+1&&with[with.size()-2]==Delay);
@@ -218,6 +219,8 @@ void beta92(){
   string rc=R"({"prerelease":true,"tag_name":"v1.0.0-rc.1"})";
   string next=R"({"prerelease":true,"tag_name":"v1.0.0-rc.2"})";
   Version installed{};
+  assert(parseVersion("1.0.0-rc.2",installed));
+  assert(selectUpdate(R"([{"prerelease":true,"tag_name":"v1.0.0-rc.3"}])",installed,r)&&r.tag=="v1.0.0-rc.3");
   assert(parseVersion("1.0.0-rc.1",installed));
   assert(selectUpdate("["+rc+","+next+"]",installed,r)&&r.tag=="v1.0.0-rc.2");
   assert(selectUpdate("["+next+","+stable+"]",installed,r)&&r.tag=="v1.0.0");
@@ -235,7 +238,12 @@ void beta92(){
   assert(!selectUpdate("["+beta,{0,9,2},r));
 }
 void testProfileCategories(){
-  const auto order=defaultOrder();
+  auto order=defaultOrder();
+  assert(movableSteps(order,true).empty());
+  assert((builderPages(order,{},true,true)==vector<int>{Basics,ChooseFeature,Review}));
+  assert((builderPages(order,{},false,false)==vector<int>{Basics,Review}));
+  for(int k:{Displays,Bluetooth,Sound,Apps,Steam,Delay})*find(order.begin(),order.end(),-k)=k;
+  assert(builderPages(order,{},false,true)==stepsFor(order,{}));
   auto all=[](int){return true;};
   set<int> open;
   auto folded=groupedRows(order,true,false,open,false,all);
@@ -265,7 +273,49 @@ void testProfileCategories(){
   assert(steps[1]==Apps&&steps[steps.size()-2]==Delay&&steps.back()==Review);
   assert(count(steps.begin(),steps.end(),Taskbar)==1);
 }
+void testSteamAndSequences(){
+  auto steam=appswitch::steamClient(L"C:\\Steam\\steam.exe");
+  auto helper=appswitch::steamClient(L"C:\\Steam\\bin\\cef\\steamwebhelper.exe");
+  assert(steam==helper&&!steam.empty());
+  assert(appswitch::requestExistingWindow(false,false,steam));
+  assert(appswitch::requestExistingWindow(false,false,helper));
+  assert(!appswitch::requestExistingWindow(true,false,steam));
+  assert(!appswitch::requestExistingWindow(false,false,L""));
+  assert(appswitch::requestExistingWindow(false,true,L""));
+
+  PuckEdges edges;
+  edges.start(100);
+  assert(!edges.observe(false,100));
+  assert(!edges.observe(true,300));
+  assert(!edges.observe(true,3500)&&!edges.commit(true));
+  assert(edges.observe(false,4000)&&edges.commit(false));
+  assert(!edges.commit(false));
+  assert(edges.observe(true,5100)&&edges.commit(true));
+  edges.start(10000);
+  assert(!edges.observe(false,11000));
+  assert(edges.observe(true,13500));
+  assert(!edges.observe(false,13600)&&!edges.commit(false));
+
+  Profile a,b,c;a.name=L"Desk";b.name=L"TV";c.name=L"Movie";
+  a.options={{Chain,b.name,b.name,L"",{}},{ScreenTime,L"",L"",L"",{10}},{Chain,c.name,c.name,L"",{}}};
+  b.options={{Chain,c.name,c.name,L"",{}}};
+  auto list=actionList(a);
+  assert(list.size()==3&&list[0].kind==ScreenTime);
+  assert(a.options[list[1].index].target==b.name&&a.options[list[2].index].target==c.name);
+  assert(validChains({a,b,c})&&!validChains({a,b}));
+  c.options={{Chain,a.name,a.name,L"",{}}};
+  assert(!validChains({a,b,c}));
+}
 int main() {
+  using installedApps::candidate;
+  assert(candidate(LR"(C:\Program Files\Example\App.EXE)"));
+  for(auto path:{LR"(\\server\app.exe)",LR"(C:\apps\..\app.exe)",LR"(C:\app.exe --flag)",LR"(C:\app.cmd)",LR"(C:\Windows\explorer.exe)",LR"(C:\app\Update.exe)",LR"(C:\app\unins000.exe)",LR"(C:\a.exe:app.exe)"})
+    assert(!candidate(path));
+  installedApps::Catalog found;
+  found.emplace(LR"(C:\Apps\Game.exe)",L"Game");
+  found.emplace(LR"(c:\apps\game.EXE)",L"Duplicate");
+  assert(found.size()==1);
+  testSteamAndSequences();
   testProfileCategories();
   {
     Backup old,parsed;old.profiles={Profile{}};
@@ -280,7 +330,7 @@ int main() {
     assert(valid({p})&&sameDraft(p,parse(serialize({p})).at(0)));
     auto actions=actionList(p);assert(actions.size()==2&&actions[0].id!=actions[1].id);
     auto pages=stepsFor(defaultOrder(),p);
-    assert(find(pages.begin(),pages.end(),Taskbar)!=pages.end()&&pages[pages.size()-2]==Delay);
+    assert(find(pages.begin(),pages.end(),Taskbar)!=pages.end()&&pages[pages.size()-2]==Taskbar);
     assert(previewImport(p).find(L"Hide")!=S::npos&&previewImport(p).find(L"Show")!=S::npos);
   }
   beta94();
@@ -333,7 +383,7 @@ int main() {
   }
 
   auto order=defaultOrder();
-  assert(validOrder(order) && stepsFor(order,{}).size()==10);
+  assert(validOrder(order) && stepsFor(order,{}).size()==2);
   for(auto &k:order)k=-abs(k);
   assert((stepsFor(order,{})==vector<int>{Basics,Review}));
   swap(order.front(),order[19]);
@@ -524,5 +574,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "1.0.0 RC2 category navigation, step ordering, Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "RC3 Steam tray policy, controller initialization, profile sequencing, category navigation, step ordering, Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

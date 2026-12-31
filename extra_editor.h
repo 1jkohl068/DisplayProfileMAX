@@ -77,7 +77,7 @@ void extraStep(){
  case DisplayEvent:hint=L"Select a connected screen and the event that should activate this profile. Attach the screen first to create a disconnect rule.";
    for(auto&m:detect())targets.emplace_back(m.screen.id,m.screen.label);
    choices={{L"0",L"When connected"},{L"1",L"When disconnected"}};break;
- case Chain:hint=L"Apply the profiles below in order after this one. Add them in the order you want. Loops and missing profiles are blocked.";
+ case Chain:hint=L"After this profile finishes, apply the profiles below in order. The last becomes active. Undo reverses the entire switch.";
    for(int i=0;i<int(profiles.size());i++)if(i!=indexEdit)targets.emplace_back(profiles[i].name,profiles[i].name);
    add=L"Add profile";break;
  case Quiet:hint=L"Opens Windows Notifications settings and toggles Do not disturb. Requires an English Windows 11 Settings interface.";break;
@@ -90,7 +90,7 @@ void extraStep(){
  label(hint,36,103,643,60);
  bool needs=page==Taskbar||page==DisplayEvent||page==Chain||page==Brightness||page==Hdr||page==ModeOverride||page==Power||page==MicInput;
  if(needs){
-   if(targets.empty())label(L"No eligible device or plan found. Refresh to retry.",36,164,452);
+   if(targets.empty())label(page==Chain?L"Save a second profile to choose it here.":L"No eligible device or plan found. Refresh to retry.",36,164,452);
    else{
      S current=targets.front().first;
      if(page==Taskbar)for(auto&t:targets)if(t.first==lastBar)current=lastBar;
