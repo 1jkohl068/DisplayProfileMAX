@@ -23,10 +23,11 @@ S previewImport(Profile &p) {
   if (p.steam==4) s += L"Close Steam\r\n";
   if (!p.rules.empty()) s += L"\r\nApplications\r\n";
   for (auto &r:p.rules) {
-    if (r.action==3) {
+    if (forceApproved(r.action)) {
       r.action=2;
       s += L"Close (converted from Force exit)    ";
-    } else s += r.action==4 ? L"Open and bring forward    " : r.action==1 ? L"Open    " : L"Close    ";
+    } else if(r.action==CloseFully)s+=L"Fully close application    ";
+    else s += r.action==4 ? L"Open and bring forward    " : r.action==1 ? L"Open    " : L"Close    ";
     s += r.file + L"\r\n";
   }
   for(auto&o:p.options){

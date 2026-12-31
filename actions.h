@@ -47,7 +47,7 @@ inline vector<Action> actionList(const Profile&p){
  if(!p.audio.empty())add(Sound,L"Switch to "+p.audioName);
  for(int i=0;i<int(p.rules.size());i++){
    auto&r=p.rules[i];
-   add(Apps,(r.action==4?L"Open and bring forward ":r.action==1?L"Open ":r.action==2?L"Close ":L"Force exit ")+r.file.substr(r.file.find_last_of(L'\\')+1),r.file,i);
+   add(Apps,S(appLabel(r.action))+L" "+r.file.substr(r.file.find_last_of(L'\\')+1),r.file,i);
  }
  if(p.steam)add(Steam,L"Steam and Big Picture");
  for(int group=0;group<3;group++)for(int i=0;i<int(p.options.size());i++){

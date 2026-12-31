@@ -62,7 +62,7 @@ bool stream(const Option&o){
  }else{
    wchar_t buf[2048];DWORD len=2048;
    if(AssocQueryStringW(ASSOCF_IS_PROTOCOL,ASSOCSTR_EXECUTABLE,o.target[4]=='s'?L"https":L"http",L"open",buf,&len)==S_OK)browser=buf;
-   if(!launch(o.target))return false;
+   if(!launchApp(o.target))return false;
  }
  ranStream=true;
  if(!o.n[0])return true;
@@ -105,7 +105,7 @@ bool wallpaper(const Option&o,const Preferences&pref){
  if(path.empty())path=walls::installed();
  if(!engine(path)||!exists(path)||o.data.find(L'"')!=S::npos)return false;
  auto wd=path.substr(0,path.find_last_of(L'\\'));
- if(!running&&(!launch(path,wd)||!waitAction(3000)))return false;
+ if(!running&&(!launchApp(path,wd)||!waitAction(3000)))return false;
  static LPCWSTR commands[]={L"openWallpaper -file",L"openPlaylist -playlist",L"openProfile -profile",L"pause",L"play",L"stop",L"mute",L"unmute",L"nextWallpaper",L"closeWallpaper",L"hideIcons",L"showIcons"};
  int n=o.n[0];S args=S(L"-control ")+commands[n];
  if(n<3)args+=L" \""+o.target+L"\"";

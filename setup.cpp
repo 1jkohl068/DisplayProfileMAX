@@ -211,6 +211,6 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int) {
     info(L"DisplayProfile MAX Setup is already open.");return 1;
   }
   auto result=DialogBoxW(h,MAKEINTRESOURCEW(20),nullptr,dialog);
-  if (result==1 && !launch(core)) info(L"Open DisplayProfile MAX from the Start menu.");
+  if (result==1 && !launchApp(core)) info(L"Open DisplayProfile MAX from the Start menu.");
   CoUninitialize();return result==-1;
 }

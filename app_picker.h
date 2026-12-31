@@ -2,7 +2,8 @@
 #include "processes.h"
 struct AppPicker {
   S title, choice;
-  vector<pair<S, bool>> apps;
+  bool closing=false,expanded=false;
+  vector<appswitch::Group> apps;
   bool complete = false;
   static BOOL CALLBACK window(HWND w, LPARAM ptr) {
     if (IsWindowVisible(w) && GetWindowTextLengthW(w) &&
@@ -14,23 +15,35 @@ struct AppPicker {
     return TRUE;
   }
   void refresh() {
-    auto scan = processes();
-    complete = scan.complete;
+    vector<appswitch::Member> members;
+    auto scan=processes(closing?&members:nullptr);
+    complete=scan.complete;
     set<DWORD> visible;
-    EnumWindows(window, (LPARAM)&visible);
-    map<S, bool, appswitch::IgnoreCase> unique;
-    for (auto &[id, path] : scan.paths) {
-      if (path.size() > 1024 || appswitch::equal(path, core) ||
-          appswitch::equal(path, ui))
-        continue;
-      unique[path] |= visible.count(id) != 0;
+    EnumWindows(window,(LPARAM)&visible);
+    if(closing)apps=appswitch::groupApps(members);
+    else{
+      apps.clear();
+      map<S,size_t,appswitch::IgnoreCase> ids;
+      for(auto&[pid,file]:scan.paths){
+        if(file.size()>1024||appswitch::equal(file,core)||appswitch::equal(file,ui))continue;
+        auto row=ids.emplace(file,apps.size());
+        if(row.second)apps.push_back({file,{},false});
+        apps[row.first->second].members.push_back({pid,0,0,file});
+      }
     }
-    apps.assign(unique.begin(), unique.end());
-    stable_sort(apps.begin(), apps.end(), [](auto &a, auto &b) {
-      if (a.second != b.second)
-        return a.second > b.second;
-      return appswitch::IgnoreCase{}(leaf(a.first), leaf(b.first));
+    for(auto&g:apps)for(auto&m:g.members)if(visible.count(m.pid))g.visible=true;
+    stable_sort(apps.begin(),apps.end(),[](auto&a,auto&b){
+      if(a.visible!=b.visible)return a.visible>b.visible;
+      return appswitch::IgnoreCase{}(leaf(a.file),leaf(b.file));
     });
+  }
+  void expand(HWND w){
+    expanded=!expanded;
+    RECT r{12,55,348,expanded?135:207};MapDialogRect(w,&r);
+    MoveWindow(GetDlgItem(w,103),r.left,r.top,r.right-r.left,r.bottom-r.top,TRUE);
+    ShowWindow(GetDlgItem(w,108),expanded?SW_SHOW:SW_HIDE);
+    SetDlgItemTextW(w,107,expanded?L"Hide processes":L"Show processes");
+    details(w);
   }
   int selection(HWND w) {
     HWND list = GetDlgItem(w, 103);
@@ -41,14 +54,23 @@ struct AppPicker {
     int i = selection(w);
     bool valid = i >= 0 && i < (int)apps.size();
     EnableWindow(GetDlgItem(w, IDOK), valid);
-    SetDlgItemTextW(w, 105, valid ? apps[i].first.c_str() : L"");
+    EnableWindow(GetDlgItem(w,107),valid||expanded);
+    S list;
+    if(valid&&expanded){
+      auto roots=appswitch::mainProcesses(apps[i]);
+      for(auto&m:apps[i].members){
+        bool root=any_of(roots.begin(),roots.end(),[&](auto&x){return m.pid==x.pid;});
+        list+=to_wstring(m.pid)+(closing&&root?L" (main)   ":L"   ")+m.file+L"\r\n";
+      }
+    }
+    SetDlgItemTextW(w,108,list.c_str());
+    SetDlgItemTextW(w, 105, valid ? apps[i].file.c_str() : L"");
     SetDlgItemTextW(
         w, 104,
         valid ? L"Executable path"
         : !complete
-            ? L"Couldn't list all apps. Try Refresh or browse for an "
-              L"executable."
-            : L"No matches. Try another search or browse for an executable.");
+            ? L"Try Refresh or Browse."
+            : L"No matches. Try Browse.");
   }
   void filter(HWND w) {
     wchar_t q[256]{};
@@ -58,11 +80,11 @@ struct AppPicker {
     SendMessageW(list, LB_RESETCONTENT, 0, 0);
     int count = 0;
     for (int i = 0; i < (int)apps.size(); i++) {
-      auto &[file, visible] = apps[i];
+      auto &[file, members, visible] = apps[i];
       if (*q &&
           FindStringOrdinal(FIND_FROMSTART, file.c_str(), -1, q, -1, TRUE) < 0)
         continue;
-      S text = leaf(file) + (visible ? L"" : L"    (background)");
+      S text=leaf(file)+L"    "+to_wstring(members.size())+(members.size()==1?L" process":L" processes")+(visible ? L"" : L"    (background)");
       int row = SendMessageW(list, LB_ADDSTRING, 0, (LPARAM)text.c_str());
       if (row >= 0) {
         SendMessageW(list, LB_SETITEMDATA, row, i);
@@ -85,6 +107,7 @@ struct AppPicker {
       SendDlgItemMessageW(w, 101, EM_SETCUEBANNER, TRUE,
                           (LPARAM)L"Search by app name or path");
       SendDlgItemMessageW(w, 101, EM_SETLIMITTEXT, 255, 0);
+      ShowWindow(GetDlgItem(w,108),SW_HIDE);
       picker.refresh();
       picker.filter(w);
       SetFocus(GetDlgItem(w, 101));
@@ -104,6 +127,7 @@ struct AppPicker {
       EndDialog(w, IDCANCEL);
     else if (id == 101 && code == EN_CHANGE)
       self->filter(w);
+    else if(id==107)self->expand(w);
     else if (id == 102) {
       self->refresh();
       self->filter(w);
@@ -118,7 +142,7 @@ struct AppPicker {
     } else if (id == IDOK || (id == 103 && code == LBN_DBLCLK)) {
       int i = self->selection(w);
       if (i >= 0 && i < (int)self->apps.size()) {
-        self->choice = self->apps[i].first;
+        self->choice = self->apps[i].file;
         EndDialog(w, IDOK);
       }
     } else
@@ -126,8 +150,8 @@ struct AppPicker {
     return TRUE;
   }
 };
-S pickApplication(S action) {
-  AppPicker picker;
+S pickApplication(S action,bool closing=false) {
+  AppPicker picker;picker.closing=closing;
   picker.title = L"DisplayProfile MAX   /   " + action;
   auto result = DialogBoxParamW(app, MAKEINTRESOURCEW(14), host,
                                 AppPicker::dialog, (LPARAM)&picker);

@@ -90,7 +90,7 @@ void extraStep(){
  EnableWindow(GetDlgItem(parentFor(104),104),!optionRows.empty());
 }
 void editExtra(int id){
- if(id==106){launch(L"ms-settings:display");return;}
+ if(id==106){launchApp(L"ms-settings:display");return;}
  if(id==107){render();return;}
  auto&v=draft.options;
  if(id==104){

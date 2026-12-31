@@ -52,7 +52,7 @@ void combo(int id, int x, int y, int width, Devices &items, S current,
 }
 S keys = L" 1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 S steam[] = {L"Leave unchanged", L"Open Big Picture", L"Exit Big Picture", L"Open Steam", L"Close Steam"};
-S action[] = {L"", L"Open", L"Close", L"Force exit",L"Open and bring forward"};
+
 #include "shortcut_manager.h"
 bool showingReset=false;
 #include "picker.h"
@@ -86,7 +86,7 @@ S summary(const Profile &p, bool full = false) {
     s += steam[p.steam] + L"\r\n";
   for(auto&o:p.options)s+=describe(o)+L"\r\n";
   for (auto &r : p.rules)
-    s += action[r.action] + L"   " + (full ? r.file : leaf(r.file)) + L"\r\n";
+    s += S(appLabel(r.action)) + L"   " + (full ? r.file : leaf(r.file)) + L"\r\n";
   return s;
 }
 void readout(S s, int x, int y, int width, int height) {
@@ -103,11 +103,17 @@ void details() {
   EnableWindow(GetDlgItem(host, 16), selected != 0 && !updater::running);
 }
 int appRow=0;
-void syncForeground(){
+void syncAppControls(){
  int i=send(44,LB_GETCURSEL);
  int a=i>=0&&i<int(draft.rules.size())?draft.rules[i].action:0;
- EnableWindow(GetDlgItem(parentFor(46),46),a==1||a==4);
- send(46,BM_SETCHECK,a==4?BST_CHECKED:BST_UNCHECKED);
+ bool opening=a==OpenApp||a==OpenForeground;
+ auto show=[](int id,bool visible){ShowWindow(GetDlgItem(parentFor(id),id),visible?SW_SHOW:SW_HIDE);};
+ show(46,opening);send(46,BM_SETCHECK,a==OpenForeground?BST_CHECKED:BST_UNCHECKED);
+ show(47,a&&!opening);show(49,a&&!opening);
+ send(47,CB_SETCURSEL,a==CloseWindowOnly?0:a==ForceGroup?2:a==LegacyForce?-1:1);
+ SetDlgItemTextW(parentFor(49),49,a==LegacyForce?L"Legacy force exit":L"Close method");
+ show(48,a==CloseFully||a==CloseWithFallback);
+ send(48,BM_SETCHECK,a==CloseWithFallback?BST_CHECKED:BST_UNCHECKED);
 }
 #include "accordion.h"
 void render() {
@@ -120,7 +126,7 @@ void render() {
   HWND first = nullptr;
   if (!page) {
     label(L"Profiles", 30, 22, 160, 44, 1);
-    label(L"Beta 0.9.3", 163, 36, 110);
+    label(L"Beta 0.9.4", 163, 36, 110);
     button(82,L"Choose features...",321,24,178);
     button(10, L"Create new profile", 513, 24, 177);
     first = control(12, L"LISTBOX", L"", 30, 88, 242, 306,
@@ -210,22 +216,22 @@ void render() {
       button(38, L"Refresh devices", 36, 230, 162);
     }
     if (page == 4) {
-      label(L"Select an Open action below to change its foreground behavior.",
-            36, 111, 615);
-      button(40, L"Open app", 36, 146, 134);
-      button(41, L"Close app", 182, 146, 134);
-      button(42, L"Force exit", 328, 146, 134);
-      button(43, L"Remove", 536, 146, 138);
-      first =
-          control(44, L"LISTBOX", L"", 36, 199, 638, 126,
-                  LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_TABSTOP | WS_VSCROLL | WS_HSCROLL);
-      for (auto &r : draft.rules)
-        send(44, LB_ADDSTRING, 0,
-             (LPARAM)(action[r.action] + L"    " + r.file).c_str());
-      send(44, LB_SETHORIZONTALEXTENT, px(1600));
+      label(L"Select an action below to change how the app opens or closes.",36,104,640);
+      button(40,L"Open app",36,137,143);
+      button(41,L"Close app",190,137,143);
+      button(43,L"Remove",536,137,138);
+      first=control(44,L"LISTBOX",L"",36,185,638,113,
+          LBS_NOTIFY|LBS_NOINTEGRALHEIGHT|WS_TABSTOP|WS_VSCROLL|WS_HSCROLL);
+      for(auto&r:draft.rules)
+        send(44,LB_ADDSTRING,0,(LPARAM)(leaf(r.file)+L"    /    "+appLabel(r.action)+L"    "+r.file).c_str());
+      send(44,LB_SETHORIZONTALEXTENT,px(1800));
       send(44,LB_SETCURSEL,min(appRow,max(0,int(draft.rules.size())-1)));
-      check(46,L"Bring this app to the foreground if already running",342,false);
-      syncForeground();
+      check(46,L"Bring this app to the foreground if already running",319,false);
+      label(L"Close method",36,315,175,28,2,49);
+      Devices methods={{L"0",L"Close window"},{L"1",L"Fully close application"},{L"2",L"Force terminate application"}};
+      combo(47,218,311,456,methods,L"1");
+      check(48,L"Force terminate if the application fails to close normally",353,false);
+      syncAppControls();
     }
     if(page==Streaming||page==Condition||page==Delay||page==Wallpaper)wizard9();else if(page>=Trigger)extraStep();
     if(page==Steam){
@@ -410,7 +416,7 @@ void command(int id, int code) {
     if(updater::running&&id!=12)return;
     if(id==89){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);return;}
     if(id==82){chooseFeatures();return;}
-    if(id==85){info(L"DisplayProfile MAX Beta 0.9.3\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX Beta 0.9.4\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if(id==80&&!updater::running){
       manageKeys();
@@ -498,42 +504,51 @@ void command(int id, int code) {
   if (page == 2 && id == 39)
     showDisplays(true);
   if (id == 37)
-    launch(L"ms-settings:bluetooth");
+    launchApp(L"ms-settings:bluetooth");
   if (id == 38) {
     collectDevices();
     render();
   }
-  if(page==Apps&&(id==44||id==46)){
+  if(page==Apps&&(id==44||id==46||id==47||id==48)){
     appRow=send(44,LB_GETCURSEL);
-    if(id==44)syncForeground();
-    else if(appRow>=0&&appRow<int(draft.rules.size())){
-      auto&r=draft.rules[appRow];if(r.action==1||r.action==4)r.action=checked(46)?4:1;
-      render();
+    if(id==44){syncAppControls();return;}
+    if(appRow<0||appRow>=int(draft.rules.size()))return;
+    auto&r=draft.rules[appRow];
+    int desired=r.action;
+    if(id==46)desired=checked(46)?OpenForeground:OpenApp;
+    if(id==47){
+      if(code!=CBN_SELCHANGE)return;
+      int method=send(47,CB_GETCURSEL);
+      desired=method==0?CloseWindowOnly:method==1?CloseFully:ForceGroup;
     }
-    return;
+    if(id==48)desired=checked(48)?CloseWithFallback:CloseFully;
+    if(desired!=r.action&&forceApproved(desired)){
+      S when=desired==ForceGroup?L" immediately":L" if normal shutdown fails";
+      if(!ask(host,L"Force terminate all verified processes for "+leaf(r.file)+when+
+          L" whenever this profile runs? Unsaved work can be lost.")){
+        syncAppControls();return;
+      }
+    }
+    r.action=desired;
+    S text=leaf(r.file)+L"    /    "+appLabel(r.action)+L"    "+r.file;
+    send(44,LB_DELETESTRING,appRow);send(44,LB_INSERTSTRING,appRow,(LPARAM)text.c_str());
+    send(44,LB_SETCURSEL,appRow);syncAppControls();return;
   }
-  if (id >= 40 && id <= 43) {
-    if (id == 43) {
-      int i = send(44, LB_GETCURSEL);
-      if (i >= 0)
-        draft.rules.erase(draft.rules.begin() + i);
-    } else {
-      S path = pickApplication(action[id - 39]);
-      if (!exe(path))
-        return;
-      if (id == 42 &&
-          !ask(host, L"Force exit can lose unsaved work. Allow it for " +
-                         leaf(path) + L"?"))
-        return;
-      auto &v = draft.rules;
-      v.erase(remove_if(v.begin(), v.end(),
-                        [&](auto &r) {
-                          return !_wcsicmp(path.c_str(), r.file.c_str());
-                        }),
-              v.end());
-      v.push_back({path, id - 39});appRow=int(v.size())-1;
+  if(page==Apps&&(id==40||id==41||id==43)){
+    auto&v=draft.rules;
+    if(id==43){
+      int i=send(44,LB_GETCURSEL);
+      if(i>=0&&i<int(v.size()))v.erase(v.begin()+i);
+    }else{
+      S path=pickApplication(id==41?L"Close app":L"Open app",id==41);
+      if(!exe(path))return;
+      if(id==41&&!appswitch::allowed(path)){
+        info(L"Choose a standalone desktop app. Windows components and shared hosts are excluded.",host);return;
+      }
+      v.erase(remove_if(v.begin(),v.end(),[&](auto&r){return appswitch::equal(path,r.file);}),v.end());
+      v.push_back({path,id==41?CloseFully:OpenApp});appRow=int(v.size())-1;
     }
-    render();
+    render();return;
   }
   bool jump=pane&&(id==94||(id>300&&id<300+EndFeature));
   if(!jump&&id!=21&&id!=22&&!(pane&&id==23))return;
@@ -720,14 +735,14 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
       info(result->message, w);
     else if(portable){
       if(ask(w,L"DisplayProfile MAX "+updater::wide(result->release.tag)+L" is available. Open GitHub to download the portable ZIP? Exit the tray app and replace the two programs. Keep your Data folder."))
-        launch(L"https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/"+updater::wide(result->release.tag));
+        launchApp(L"https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/"+updater::wide(result->release.tag));
     }else if (result->path.empty()) {
       if (ask(w, L"DisplayProfile MAX " + updater::wide(result->release.tag) +
                      L" is available. Download and verify the installer from "
                      L"GitHub? DisplayProfile MAX will close and setup will open. Your "
                      L"profiles will be kept."))
         updater::start(result->release);
-    } else if (launch(result->path))
+    } else if (launchApp(result->path))
       PostMessageW(trayWindow(), WM_CLOSE, 0, 0);
     else
       info(L"Unable to open setup. DisplayProfile MAX is still running.", w);
@@ -753,7 +768,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   }
   if(m==WM_NOTIFY&&a==93){
     auto c=((NMHDR*)b)->code;
-    if(c==NM_CLICK||c==NM_RETURN)launch(L"https://forms.gle/aQJszEdCQRHU16uD6");
+    if(c==NM_CLICK||c==NM_RETURN)launchApp(L"https://forms.gle/aQJszEdCQRHU16uD6");
     return 0;
   }
   if(m==WM_TIMER&&a==95){
@@ -849,7 +864,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(720), px(548)};
   AdjustWindowRect(&r, style, TRUE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.3 - Portable":L"DisplayProfile MAX Beta 0.9.3", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.4 - Portable":L"DisplayProfile MAX Beta 0.9.4", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);

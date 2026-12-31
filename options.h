@@ -10,7 +10,7 @@ inline FeatureInfo featureInfo(int kind){
  {L"Name and shortcut",L""},
  {L"Choose active and primary displays",L"Turn monitors on or off and choose the primary display."},
  {L"Connect a Bluetooth device",L"Reconnect a paired headset, controller or other supported device."},
- {L"Open or close apps",L"Start a program if it isn't running, request a close or force it to exit."},
+ {L"Open or close apps",L"Open a program once, close its windows or quit the app and its background processes."},
  {L"Review profile",L""},
  {L"Choose speakers or headphones",L"Set the default playback and communications output."},
  {L"Steam and Big Picture",L"Open or exit Steam, or enter or leave Big Picture mode."},

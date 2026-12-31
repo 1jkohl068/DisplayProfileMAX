@@ -104,7 +104,7 @@ bool panelAction(const Option&o,int *read=nullptr,bool raw=false){
 }
 int originalQuiet=-1,originalNight=-1;
 bool setQuiet(bool enable,bool night=false){
-  if(!launch(night?L"ms-settings:display":L"ms-settings:notifications"))return false;
+  if(!launchApp(night?L"ms-settings:display":L"ms-settings:notifications"))return false;
   ComPtr<IUIAutomation> automation;
   if(FAILED(CoCreateInstance(CLSID_CUIAutomation,nullptr,CLSCTX_INPROC_SERVER,
      IID_IUIAutomation,(void**)automation.GetAddressOf())))return false;

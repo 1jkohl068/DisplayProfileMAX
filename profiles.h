@@ -13,6 +13,16 @@ struct Screen {
   int source, x, y, width, height, rotation;
   unsigned num, den;
 };
+// Values 1-4 are persisted by older releases. Keep old force rules scoped
+// to their exact executable until the owner explicitly chooses a new mode.
+enum AppAction {OpenApp=1,CloseWindowOnly=2,LegacyForce=3,OpenForeground=4,
+                CloseFully=5,CloseWithFallback=6,ForceGroup=7};
+inline bool forceApproved(int a){return a==LegacyForce||a==CloseWithFallback||a==ForceGroup;}
+inline const wchar_t* appLabel(int a){
+  static const wchar_t* names[]={L"",L"Open",L"Close window",L"Force exit (legacy)",L"Open and bring forward",
+    L"Fully close application",L"Fully close, then force if needed",L"Force terminate application"};
+  return a>=1&&a<=ForceGroup?names[a]:L"";
+}
 struct Rule {
   S file;
   int action;
@@ -67,7 +77,7 @@ bool valid(const Profiles &v) {
       transform(f.begin(), f.end(), f.begin(), ::towlower);
       if (!clean(f) || f.size() < 7 || f.substr(1, 2) != L":\\" ||
           f.substr(f.size() - 4) != L".exe" || f.find(L'"') != S::npos ||
-          r.action < 1 || r.action > 4 || !ids.insert(f).second)
+          r.action < 1 || r.action > ForceGroup || !ids.insert(f).second)
         return false;
     }
   }

@@ -65,7 +65,7 @@ void openOnce(const S &file,bool recovering=false,bool foreground=false) {
   auto decision = guard.check(scan, file, GetTickCount64(), same);
   if(foreground&&decision==appswitch::Decision::Running){
     if(matchApp(leaf(file),L"steam.exe")){
-      if(!launch(L"steam://open/main"))warn(L"Steam could not be brought forward.");
+      if(!launchApp(L"steam://open/main"))warn(L"Steam could not be brought forward.");
       return;
     }
     ForegroundRequest req;
@@ -97,53 +97,11 @@ BOOL CALLBACK closeWindow(HWND w, LPARAM arg) {
     PostMessageW(w, WM_CLOSE, 0, 0);
   return TRUE;
 }
-void apps(Profile &p) {
-  vector<pair<DWORD, S>> list;
-  if (any_of(p.rules.begin(), p.rules.end(),
-             [](auto &r) { return r.action==2||r.action==3; }))
-    list = processes().paths;
-  vector<Rule> closing;
+#include "close_apps.h"
+void apps(const Profile &p) {
   for (auto &r : p.rules) {
-    if (!r.action)
-      continue;
-    if (r.action == 1||r.action==4) {
-      openOnce(r.file,false,r.action==4);
-      continue;
-    }
-    if (appswitch::equal(r.file, core) || appswitch::equal(r.file, ui))
-      continue;
-    bool running = false;
-    for (auto &[id, path] : list)
-      if (matchApp(r.file, path)) {
-        running = true;
-        if (r.action >= 2)
-          EnumWindows(closeWindow, id);
-      }
-    if (running && r.action >= 2)
-      {closedApps.insert(r.file);closing.push_back(r);}
-  }
-  if (!closing.empty()) {
-    Sleep(1300);
-    list = processes().paths;
-    for (auto &r : closing) {
-      bool failed = false;
-      for (auto &[id, path] : list)
-        if (matchApp(r.file, path)) {
-          if (r.action == 2 || !exe(r.file)) {
-            failed = true;
-            break;
-          }
-          HANDLE h = OpenProcess(
-              PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_TERMINATE, FALSE, id);
-          if (!h || !matchApp(r.file, imagePath(h)) || !TerminateProcess(h, 0))
-            failed = true;
-          if (h)
-            CloseHandle(h);
-        }
-      if (failed)
-        warn(leaf(r.file) +
-             L" is still running. Quit from its tray or configure Force exit.");
-    }
+    if(r.action==OpenApp||r.action==OpenForeground)openOnce(r.file,false,r.action==OpenForeground);
+    else appswitch::closeRule(r);
   }
 }
 void audio(S id,EDataFlow flow=eRender) {
@@ -364,7 +322,7 @@ bool displays(const Profile &p) {
 void openUI() {
   if (auto w = editorWindow())
     focusWindow(w);
-  else if (!launch(ui))
+  else if (!launchApp(ui))
     info(L"Reinstall DisplayProfile MAX to restore its editor.");
 }
 LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {

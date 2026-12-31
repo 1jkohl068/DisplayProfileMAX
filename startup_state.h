@@ -43,7 +43,7 @@ bool requestSteam(int action){
   if(action==4&&!steamRunning())return true;
   static const wchar_t *commands[]={L"",L"steam://open/bigpicture",L"steam://close/bigpicture",
     L"steam://open/main",L"steam://exit"};
-  if(action<1||action>4||!launch(commands[action]))return false;
+  if(action<1||action>4||!launchApp(commands[action]))return false;
   steamChanged=true;
   return true;
 }

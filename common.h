@@ -24,7 +24,7 @@ bool ask(HWND w, S msg) {
 }
 S warning;
 void warn(S s) { warning += s + L"\n"; }
-bool launch(S path, S dir = L"") {
+bool launchApp(S path, S dir = L"") {
   return (INT_PTR)ShellExecuteW(nullptr, L"open", path.c_str(), nullptr,
                                 dir.empty() ? nullptr : dir.c_str(),
                                 SW_SHOWNORMAL) > 32;

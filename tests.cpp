@@ -2,7 +2,7 @@
 #include "edit_scroll.h"
 #include "import_preview.h"
 #include "profiles.h"
-#include "app_rules.h"
+#include "app_groups.h"
 #include "placement.h"
 #include "release.h"
 #include <cassert>
@@ -99,6 +99,31 @@ void beta9(){
  v[0].options.push_back({Chain,L"TV",L"",L"",{}});assert(!validChains(v));
  b.keys[3]='Q';assert(!parseBackup(backupText(b),tmp));
 }
+void beta94(){
+  using namespace appswitch;
+  S discord=LR"(C:\Apps\Discord\Discord.exe)",medal=LR"(C:\Apps\Medal\Medal.exe)";
+  vector<Member> m={{2,1,11,discord},{1,0,10,discord},{3,1,12,LR"(c:\apps\discord\Discord.exe)"},
+    {4,1,13,LR"(C:\Other\Discord.exe)"},{5,0,10,medal},
+    {6,5,11,LR"(C:\Apps\Medal\tools\capture.exe)"},{7,6,12,LR"(C:\Apps\Medal\tools\support.exe)"},
+    {8,5,12,LR"(C:\Apps\Medal\other.exe)"},{9,5,12,LR"(C:\Apps\Medal\msedgewebview2.exe)"},
+    {10,5,9,LR"(C:\Apps\Medal\stale.exe)"},{11,0,12,LR"(C:\Apps\Medal\unrelated.exe)"}};
+  auto grouped=groups(m,[](const S&f){return Product{f.find(L"other.exe")==S::npos?L"Company":L"Other",L"Medal"};});
+  assert(grouped.size()==7&&grouped[0].members.size()==3&&grouped[2].members.size()==3);
+  assert(mainProcesses(grouped[0]).size()==1&&mainProcesses(grouped[0])[0].pid==1);
+  assert(mainProcesses(grouped[2])[0].pid==5);
+  assert(groups(m,[](const S&){return Product{};}).size()==9);
+  assert(groups(m,[](const S&f){return Product{L"Company",f};}).size()==9);
+  assert(sharedHost(L"NODE.EXE")&&sharedHost(m[8].file)&&!sharedHost(medal));
+  auto replacement=m[0]; replacement.born++;
+  assert(!sameInstance(replacement,m[0])&&sameInstance(m[0],m[0]));
+  m[1].parent=2;m[1].born=11;
+  assert(groups(m,[](const S&){return Product{};}).size()==9);
+  for(int a=1;a<=7;a++){
+    Profile p;p.rules={{discord,a}};
+    auto q=parse(serialize({p}));assert(q.size()==1&&q[0].rules.at(0).action==a);
+    previewImport(q[0]);assert(q[0].rules.at(0).action==((a==3||a==6||a==7)?2:a));
+  }
+}
 void beta92(){
   Profile p;
   vector<Screen> desk={{L"A",L"Desktop",0,0,0,1920,1080,1,60,1},
@@ -114,7 +139,7 @@ void beta92(){
   auto q=parse(serialize({p}));assert(q.size()==1&&q[0].rules[0].action==4);
   assert(q[0].options[1].data==L"B"&&actionList(p)[2].id!=actionList(p)[3].id);
   assert(previewImport(q[0]).find(L"bring forward")!=S::npos&&!uses(q[0],Wallpaper));
-  p.rules[0].action=5;assert(!valid({p}));
+  p.rules[0].action=8;assert(!valid({p}));
   p.rules.clear();p.options[0].data.clear();assert(!valid({p}));
   using namespace releases;
   Release r;
@@ -132,6 +157,7 @@ void beta92(){
   assert(!selectUpdate("["+beta,{0,9,2},r));
 }
 int main() {
+  beta94();
   // Expanded headers stay in place, including when another row collapses.
   assert(editOffset(245-147,850,378)==98);
   assert(editOffset(98-147,650,378)==0);
@@ -370,5 +396,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "Beta 0.9.3 automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "Beta 0.9.4 app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }
