@@ -1,4 +1,5 @@
 #pragma once
+#include "shell_guard.h"
 #include "app_groups.h"
 S imagePath(HANDLE h) {
   wchar_t b[32768];
@@ -35,7 +36,7 @@ inline bool allowed(const S&path){
 }
 inline bool safeProcess(HANDLE h){
   BOOL critical=TRUE;
-  return IsProcessCritical(h,&critical)&&!critical&&owned(h);
+  return !safety::protectedProcess(GetProcessId(h))&&IsProcessCritical(h,&critical)&&!critical&&owned(h);
 }
 inline Product readProduct(const S&file){
   DWORD dummy=0,n=GetFileVersionInfoSizeW(file.c_str(),&dummy);

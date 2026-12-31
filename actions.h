@@ -4,12 +4,18 @@
 struct Preferences {
  bool steam=false,toggle=true,confirm=true,tray=true,puck=false,wall=false;
  S connected,disconnected,engine;
+ bool stabilize=false,logging=true;
 };
 inline void putPrefs(wostream& out,const Preferences &v){
- out<<v.steam<<' '<<v.toggle<<' '<<v.confirm<<' '<<v.tray<<' '<<v.puck<<' '<<v.wall
+ out<<L"Safety1 "<<v.stabilize<<' '<<v.logging<<' '<<v.steam<<' '<<v.toggle<<' '<<v.confirm<<' '<<v.tray<<' '<<v.puck<<' '<<v.wall
     <<' '<<quoted(v.connected)<<' '<<quoted(v.disconnected)<<' '<<quoted(v.engine)<<'\n';
 }
 inline bool getPrefs(wistream& in,Preferences &v){
+ v.stabilize=false;v.logging=true;
+ in>>ws;
+ if(in.peek()==L'S'){
+   S tag;if(!(in>>tag>>v.stabilize>>v.logging)||tag!=L"Safety1")return false;
+ }
  return (in>>v.steam>>v.toggle>>v.confirm>>v.tray>>v.puck>>v.wall
     >>quoted(v.connected)>>quoted(v.disconnected)>>quoted(v.engine))&&clean(v.connected)&&clean(v.disconnected)&&clean(v.engine);
 }

@@ -148,10 +148,12 @@ bool passes(const Option&o){
 }
 bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
  // The empty Default only reverses layouts changed by this tray session.
+ safety::log(L"Profile index="+to_wstring(i)+safety::shellStatus());
  auto p=withDefaultScreens(profiles[i],i,homeScreens);
  bool handledSteam=false;
  auto steamStep=[&](){
    int action=steamAction(lastSteam,p.steam,prefs.steam);
+   if(action)safety::log(L"Steam action="+to_wstring(action));
    if(action&&!requestSteam(action))warn(L"Steam unavailable.");
    lastSteam=p.steam;
  };
@@ -161,10 +163,12 @@ bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
    if(resetPending)return false;
    if(auto c=optionOf(p,Condition,a.id);c&&!passes(*c))continue;
    if(a.kind!=Displays)before.started=true;
+   auto previousWarnings=warning.size();
+   safety::log(S(L"Action ")+title(a.kind));
    Profile one;
    switch(a.kind){
     case Displays:{
-      if(!displays(p))return false;
+      if(!displays(p)){safety::log(L"Display step stopped the switch");return false;}
       if(i==0)homeScreens.clear();
       else if(homeScreens.empty()){
         for(auto&[id,d]:before.modes){
@@ -193,12 +197,14 @@ bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes){
       }else{one.options.push_back(o);extras(one);}
     }
    }
+   if(warning.size()!=previousWarnings)safety::log(S(L"Action warning: ")+title(a.kind));
  }
  if(!p.steam&&!handledSteam)steamStep();
  return !resetPending;
 }
 void finishSwitch(){
  busy=false;
+ safety::poll();
  if(resetPending){resetPending=false;factoryReset();return;}
  last=warning;notify(last);
  if(auto w=editorWindow())PostMessageW(w,statusMsg,active,!last.empty());
@@ -207,6 +213,7 @@ void undoSwitch(){
  if(busy)return;
  if(!undo){notify(L"No switch to undo this session.");return;}
  busy=true;warning.clear();
+ safety::log(L"Undo started"+safety::shellStatus());
  auto snap=move(undo);forgetSwitch();
  snap->exchange();
  if(snap->display){
@@ -233,7 +240,9 @@ void activate(int i){
  Snapshot baseline;baseline.exchange();
  captureFunctions(false);
  int minutes=0;
- bool ok=runProfile(i,preferences(),*before,minutes);
+ auto prefs=preferences();safety::logging=prefs.logging;
+ bool ok=runProfile(i,prefs,*before,minutes);
+ safety::log(L"Switch completed="+to_wstring(ok)+L" warning="+to_wstring(!warning.empty())+safety::shellStatus());
  before->exchange();baseline.exchange();before->mergeChanges();
  // Cancelling the initial layout prompt or a delay before any action
  // already leaves the system as it was. Never undo the preceding switch.

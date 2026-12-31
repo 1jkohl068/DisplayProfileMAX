@@ -14,7 +14,7 @@ struct Handle {
   }
 };
 DWORD fetch(LPCWSTR server, const S &path, string &body, size_t limit) {
-  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.9.4", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
+  Handle s{WinHttpOpen(L"DisplayProfileMAX/0.9.5", WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,
                        nullptr, nullptr, 0)};
   if (!s.h)
     return 0;

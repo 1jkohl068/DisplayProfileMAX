@@ -156,6 +156,8 @@ INT_PTR CALLBACK generalOptions(HWND w,UINT m,WPARAM a,LPARAM){
  static Preferences v;
  if(m==WM_INITDIALOG){
    v=preferences();int id=101;
+   CheckDlgButton(w,111,v.stabilize?BST_CHECKED:BST_UNCHECKED);
+   CheckDlgButton(w,112,v.logging?BST_CHECKED:BST_UNCHECKED);
    for(bool b:{v.steam,v.toggle,v.tray,v.confirm,v.puck,v.wall})CheckDlgButton(w,id++,b?BST_CHECKED:BST_UNCHECKED);
    for(int i:{107,108}){
      auto box=GetDlgItem(w,i);
@@ -176,8 +178,17 @@ INT_PTR CALLBACK generalOptions(HWND w,UINT m,WPARAM a,LPARAM){
    }
    v.engine=file;SetDlgItemTextW(w,109,file.c_str());return TRUE;
  }
+ if(LOWORD(a)==113){
+   if(GetFileAttributesW(logPath().c_str())==INVALID_FILE_ATTRIBUTES)info(L"No diagnostic log yet. Enable logging and switch profiles first.",w);
+   else if(!launchApp(logPath()))info(L"Open the log with a text editor.\n"+logPath(),w);
+   return TRUE;
+ }
  if(LOWORD(a)!=IDOK)return FALSE;
  int id=101;
+ bool stable=IsDlgButtonChecked(w,111)==BST_CHECKED;
+ if(stable==v.stabilize)stable=preferences().stabilize;
+ v.stabilize=stable;
+ v.logging=IsDlgButtonChecked(w,112)==BST_CHECKED;
  for(bool*b:{&v.steam,&v.toggle,&v.tray,&v.confirm,&v.puck,&v.wall})*b=IsDlgButtonChecked(w,id++)==BST_CHECKED;
  auto get=[&](int control){
    int n=SendDlgItemMessageW(w,control,CB_GETCURSEL,0,0)-1;

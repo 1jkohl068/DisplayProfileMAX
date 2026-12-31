@@ -2,8 +2,8 @@
 #include <commctrl.h>
 1 ICON "displayprofilemax.ico"
 1 VERSIONINFO
- FILEVERSION 0,9,4,0
- PRODUCTVERSION 0,9,4,0
+ FILEVERSION 0,9,5,0
+ PRODUCTVERSION 0,9,5,0
  FILEOS 0x40004
  FILETYPE 1
 BEGIN
@@ -13,8 +13,8 @@ BEGIN
  BEGIN
  VALUE "FileDescription","DisplayProfile MAX"
  VALUE "ProductName","DisplayProfile MAX"
- VALUE "ProductVersion","Beta 0.9.4"
- VALUE "FileVersion","0.9.4"
+ VALUE "ProductVersion","Beta 0.9.5"
+ VALUE "FileVersion","0.9.5"
  END
  END
  BLOCK "VarFileInfo"
@@ -98,10 +98,10 @@ PUSHBUTTON "Cancel",IDCANCEL,212,289,66,22
 DEFPUSHBUTTON "Save",IDOK,286,289,69,22
 END
 
-18 DIALOGEX 0,0,366,379
+18 DIALOGEX 0,0,366,428
 STYLE DS_CENTER | DS_SETFONT | WS_CAPTION | WS_SYSMENU | WS_POPUP
 CAPTION "DisplayProfile MAX   /   Options"
-FONT 10,"Segoe UI"
+FONT 9,"Segoe UI"
 BEGIN
 GROUPBOX "Profile switching",200,12,8,342,83
 AUTOCHECKBOX "Press the active profile's shortcut to return to Default",102,23,24,320,17
@@ -119,8 +119,12 @@ GROUPBOX "Wallpaper Engine",205,12,270,342,65
 AUTOCHECKBOX "Enable Wallpaper Engine in Choose features",106,23,283,318,17
 EDITTEXT 109,23,304,245,19,ES_AUTOHSCROLL | ES_READONLY
 PUSHBUTTON "Browse...",110,275,303,66,21
-PUSHBUTTON "Cancel",IDCANCEL,206,345,70,22
-DEFPUSHBUTTON "Save",IDOK,284,345,70,22
+GROUPBOX "Display safety and diagnostics",206,12,340,342,51
+AUTOCHECKBOX "Display stabilization (wait before continuing)",111,23,351,320,17
+AUTOCHECKBOX "Keep a local diagnostic log",112,23,370,210,17
+PUSHBUTTON "View log...",113,266,367,75,19
+PUSHBUTTON "Cancel",IDCANCEL,206,397,70,22
+DEFPUSHBUTTON "Save",IDOK,284,397,70,22
 END
 
 19 DIALOGEX 0,0,438,360

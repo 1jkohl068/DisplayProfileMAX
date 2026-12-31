@@ -22,17 +22,22 @@ bool matchScale(const Layout &target,const States &modes){
   }
   return true;
 }
-bool verifyCustom(const Layout &target,const States&expected,const set<S>&changed){
-  if(changed.empty())return verified(target,expected);
-  for(int i=0;i<7;i++){
-    if(i)Sleep(200);
+bool verifyCustom(const Layout &target,const States&expected,const set<S>&changed,bool stabilize=false){
+  if(!stabilize&&changed.empty())return verified(target,expected);
+  safety::Stability samples;
+  for(int i=0;i<(stabilize?17:7);i++){
+    if(i)Sleep(stabilize?250:200);
     auto actual=current();
-    if(!matches(target,actual))continue;
+    if(!matches(target,actual)){samples.sample(false);continue;}
     auto live=observe(actual);
     auto check=expected;
     // The chosen desktop mode determines its new physical signal timing.
     for(auto&id:changed)if(live.count(id))check[id].signal=live[id].signal;
-    if(preserved(check,live))return true;
+    bool valid=live.size()==target.paths.size()&&preserved(check,live);
+    if(!stabilize&&valid)return true;
+    if(stabilize&&samples.sample(valid)){
+      safety::log(L"Stable display samples=5 checks="+to_wstring(i+1));return true;
+    }
   }
   return false;
 }

@@ -5,7 +5,7 @@
 #include <algorithm>
 namespace releases {
 using namespace std;
-constexpr char currentVersion[] = "0.9.4";
+constexpr char currentVersion[] = "0.9.5";
 using Version = array<int, 3>;
 bool parseVersion(string s, Version &v) {
   if (!s.empty() && s.front() == 'v')

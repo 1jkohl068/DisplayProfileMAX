@@ -7,6 +7,7 @@ bool busy = false;
 S last;
 bool matchApp(S a, S b) { return !_wcsicmp(a.c_str(), b.c_str()); }
 #include "processes.h"
+#include "diagnostics.h"
 // Compare file identities as well as names, e.g. when a profile uses a
 // junction, a short path, or a hard link to an already running executable.
 bool fileInfo(const S &file, BY_HANDLE_FILE_INFORMATION &out) {
@@ -91,10 +92,15 @@ void openOnce(const S &file,bool recovering=false,bool foreground=false) {
     guard.recent[file] = GetTickCount64();
 }
 BOOL CALLBACK closeWindow(HWND w, LPARAM arg) {
-  DWORD id;
+  DWORD id=0;
   GetWindowThreadProcessId(w, &id);
-  if (id == (DWORD)arg && IsWindowVisible(w))
-    PostMessageW(w, WM_CLOSE, 0, 0);
+  if(id==(DWORD)arg&&IsWindowVisible(w)){
+    if(safety::protectedProcess(id)){
+      safety::log(L"Blocked shell window close pid="+to_wstring(id));return TRUE;
+    }
+    BOOL posted=PostMessageW(w,WM_CLOSE,0,0);
+    safety::log(L"Window close pid="+to_wstring(id)+L" posted="+to_wstring(posted));
+  }
   return TRUE;
 }
 #include "close_apps.h"
@@ -242,7 +248,9 @@ bool connectDevice(const S &id,bool disconnect=false) {
   return false;
 }
 void recover() {
-  SetDisplayConfig(0, nullptr, 0, nullptr, SDC_APPLY | SDC_TOPOLOGY_EXTEND);
+  LONG rc=SetDisplayConfig(0,nullptr,0,nullptr,SDC_APPLY|SDC_TOPOLOGY_EXTEND);
+  safety::log(L"Extend all result="+to_wstring(rc)+safety::shellStatus());
+  if(rc)safety::problem(L"Extend displays failed");
 }
 bool verified(const Layout &target, const States &states) {
   for (int i=0;i<6;++i) {
@@ -295,8 +303,12 @@ bool displays(const Profile &p) {
     warn(L"Display unavailable. Check cables or edit the profile displays.");
     return false;
   }
-  if (matches(target,before)&&preserved(states,live)) return true;
-  if (apply(target,false)) {
+  if (matches(target,before)&&preserved(states,live)){
+    safety::log(L"Layout unchanged");return true;
+  }
+  safety::Change change(before.paths.size(),target.paths.size());
+  if (safety::submit(target,false)) {
+    safety::problem(L"Display preview failed");
     warn(L"Windows could not preserve the display modes for this combination.");
     return false;
   }
@@ -304,12 +316,16 @@ bool displays(const Profile &p) {
   int choice=!ok?0:preferences().confirm?int(DialogBoxW(app,MAKEINTRESOURCEW(13),nullptr,keep)):1;
   bool keepLayout=choice>0;
   confirm = nullptr;
-  if (keepLayout && verifyCustom(target,states,changed) && !apply(target) &&
-      verifyCustom(target,states,changed)){
+  if (keepLayout && verifyCustom(target,states,changed) && !safety::submit(target) &&
+      verifyCustom(target,states,changed,change.stable)){
+    safety::log(L"Display layout verified");
     if(choice==2){auto prefs=preferences();prefs.confirm=false;if(!savePrefs(prefs))warn(L"Could not save confirmation preference.");}
     return true;
   }
-  if (apply(before) || (!changed.empty()&&!matchScale(before,live)) || !verified(before,live)) {
+  if(!ok||keepLayout)safety::problem(L"Display verification or save failed");
+  else safety::log(L"Layout confirmation cancelled or timed out");
+  if (safety::submit(before) || (!changed.empty()&&!matchScale(before,live)) || !verifyCustom(before,live,{},change.stable)) {
+    safety::problem(L"Rollback verification failed");
     warn(L"Could not verify the original layout. Check Windows Display settings. Use Extend all displays in the tray.");
   }
   warn(ok && !keepLayout ? L"Display change cancelled. Other actions skipped."
@@ -331,7 +347,10 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     trayIcon();
     return 0;
   }
-  if(m==optionsChanged){devices::configure();return 0;}
+  if(m==WM_ENDSESSION&&a)DeleteFileW(safety::marker().c_str());
+  if(m==WM_TIMER&&a==safety::watchID){safety::poll();return 0;}
+  if(m==WM_TIMER&&a==safety::noticeID){safety::notifyChange();return 0;}
+  if(m==optionsChanged){safety::logging=preferences().logging;devices::configure();return 0;}
   if(m==backupMsg)return restoreBackup();
   if(m==WM_INPUT)devices::input((HRAWINPUT)b);
   if(m==WM_INPUT_DEVICE_CHANGE&&devices::enabled){
@@ -474,6 +493,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     }
   }
   if (m == WM_DESTROY) {
+    safety::log(L"Core exiting"+safety::shellStatus());
     for(auto &[path,h]:launched)if(h)CloseHandle(h);
     Shell_NotifyIconW(NIM_DELETE, &tray);
     PostQuitMessage(0);
@@ -506,6 +526,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR cmd, int) {
                        nullptr, nullptr, h, nullptr);
   if (!host)
     return 1;
+  safety::start();
   bool savedSnapshot=captureStartup();
   captureFunctions();
   profiles = readProfiles();

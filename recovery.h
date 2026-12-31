@@ -51,15 +51,18 @@ bool restoreStartup() {
       break;
     }
   }
-  if(target.paths.empty() || apply(target,false)){
+  safety::Change change(before.paths.size(),target.paths.size());
+  if(target.paths.empty() || safety::submit(target,false)){
+    safety::problem(L"Undo layout failed");
     last=L"Could not restore previous displays. Reconnect the original monitors and try again.";
     return false;
   }
-  if(matchScale(target,initialModes)&&verified(target,initialModes)&&!apply(target)&&verified(target,initialModes)){
+  if(matchScale(target,initialModes)&&verified(target,initialModes)&&!safety::submit(target)&&verifyCustom(target,initialModes,{},change.stable)){
     last.clear();previous=-1;restored=true;
     return true;
   }
-  bool reverted=!before.paths.empty()&&!apply(before)&&matchScale(before,live)&&verified(before,live);
+  safety::problem(L"Undo verification failed");
+  bool reverted=!before.paths.empty()&&!safety::submit(before)&&matchScale(before,live)&&verifyCustom(before,live,{},change.stable);
   last=reverted?L"Previous settings did not match. Returned to the previous layout.":
       L"Could not verify display recovery. Use Win + P or Extend all displays in the tray.";
   return false;

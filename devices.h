@@ -101,5 +101,5 @@ bool restoreBackup(){
     return false;
  })!=1)return false;
  forgetSwitch();profiles=b.profiles;active=0;previous=-1;restored=false;lastSteam=0;last.clear();
- configureAll();return true;
+ safety::logging=b.prefs.logging;configureAll();return true;
 }

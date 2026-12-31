@@ -131,7 +131,8 @@ void restoreApps(){
     if(!h){warn(L"Check "+leaf(path)+L" manually.");continue;}
     if(WaitForSingleObject(h,0)!=WAIT_TIMEOUT)continue;
     DWORD pid=GetProcessId(h);
-    if(!pid||!sameProgram(pid,path)){warn(L"Cannot verify "+leaf(path));continue;}
+    safety::log(L"Undo close "+leaf(path)+L" pid="+to_wstring(pid));
+    if(safety::protectedProcess(pid)||!appswitch::allowed(path)||!appswitch::safeProcess(h)||!appswitch::allowed(imagePath(h))||!sameProgram(pid,path)){warn(L"Cannot verify "+leaf(path));continue;}
     EnumWindows(closeWindow,pid);
     if(WaitForSingleObject(h,300)!=WAIT_OBJECT_0)
       warn(L"Check "+leaf(path)+L". Reset never forces apps to quit.");

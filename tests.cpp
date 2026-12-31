@@ -1,3 +1,4 @@
+#include "safety.h"
 #include "actions.h"
 #include "edit_scroll.h"
 #include "import_preview.h"
@@ -94,10 +95,40 @@ void beta9(){
  Backup b,tmp;b.profiles={{},tv};b.startup=true;b.order=order;b.prefs.puck=true;b.prefs.connected=L"TV";
  b.keys[3]=chord(6,'U');
  auto s=backupText(b);assert(parseBackup(s,tmp)&&backupText(tmp)==s);
+ b.prefs.stabilize=true;b.prefs.logging=false;
+ assert(parseBackup(backupText(b),tmp)&&tmp.prefs.stabilize&&!tmp.prefs.logging);
+ auto legacy=s;legacy.erase(legacy.find(L"Safety1 "),S(L"Safety1 0 1 ").size());
+ assert(parseBackup(legacy,tmp)&&!tmp.prefs.stabilize&&tmp.prefs.logging&&tmp.prefs.connected==L"TV");
  assert(!parseBackup(s+L"oops",tmp)&&!parseBackup(s.substr(0,s.size()/2),tmp));
  auto v=b.profiles;v[0].name=L"Desk";renameChains(v,L"Default",L"Desk");assert(validChains(v));
  v[0].options.push_back({Chain,L"TV",L"",L"",{}});assert(!validChains(v));
  b.keys[3]='Q';assert(!parseBackup(backupText(b),tmp));
+}
+void beta95(){
+ using namespace safety;
+ assert(protectedPid(0,10,20)&&protectedPid(10,10,20)&&protectedPid(20,10,20));
+ assert(!protectedPid(30,10,20)&&!protectedPid(30,0,0));
+ assert(appswitch::sharedHost(L"C:\\Windows\\EXPLORER.exe"));
+ ShellWatch watch{41};
+ assert(!watch.sample(0)&&!watch.sample(0)&&!watch.sample(41));
+ assert(!watch.sample(0)&&!watch.sample(0)&&watch.sample(0));
+ assert(watch.sample(42));
+ ShellWatch absent{};
+ assert(!absent.sample(0)&&!absent.sample(42));
+ Stability s;
+ for(int j=0;j<4;j++)assert(!s.sample(true));
+ assert(!s.sample(false));
+ for(int j=0;j<4;j++)assert(!s.sample(true));
+ assert(s.sample(true));
+ Preferences p;
+ assert(!p.stabilize&&p.logging);
+ p.stabilize=true;p.logging=false;
+ wostringstream out;putPrefs(out,p);wistringstream input(out.str());
+ Preferences round;assert(getPrefs(input,round)&&round.stabilize&&!round.logging);
+ wistringstream old(L"1 1 0 1 0 0 \"\" \"\" \"\"\n");
+ assert(getPrefs(old,round)&&round.steam&&!round.stabilize&&round.logging&&!round.confirm);
+ wistringstream malformed(L"Safety1 2 1 1 1 1 1 1 1 \"\" \"\" \"\"");
+ assert(!getPrefs(malformed,round));
 }
 void beta94(){
   using namespace appswitch;
@@ -158,6 +189,7 @@ void beta92(){
 }
 int main() {
   beta94();
+  beta95();
   // Expanded headers stay in place, including when another row collapses.
   assert(editOffset(245-147,850,378)==98);
   assert(editOffset(98-147,650,378)==0);
@@ -396,5 +428,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "Beta 0.9.4 app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "Beta 0.9.5 shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

@@ -126,7 +126,7 @@ void render() {
   HWND first = nullptr;
   if (!page) {
     label(L"Profiles", 30, 22, 160, 44, 1);
-    label(L"Beta 0.9.4", 163, 36, 110);
+    label(L"Beta 0.9.5", 163, 36, 110);
     button(82,L"Choose features...",321,24,178);
     button(10, L"Create new profile", 513, 24, 177);
     first = control(12, L"LISTBOX", L"", 30, 88, 242, 306,
@@ -416,7 +416,7 @@ void command(int id, int code) {
     if(updater::running&&id!=12)return;
     if(id==89){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);return;}
     if(id==82){chooseFeatures();return;}
-    if(id==85){info(L"DisplayProfile MAX Beta 0.9.4\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX Beta 0.9.5\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if(id==80&&!updater::running){
       manageKeys();
@@ -864,7 +864,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(720), px(548)};
   AdjustWindowRect(&r, style, TRUE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.4 - Portable":L"DisplayProfile MAX Beta 0.9.4", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.5 - Portable":L"DisplayProfile MAX Beta 0.9.5", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);

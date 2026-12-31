@@ -23,8 +23,13 @@ struct ProcessRef {
   void force(){
     if(!alive())return;
     HANDLE p=OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION|PROCESS_TERMINATE,FALSE,member.pid);
+    if(!p)safety::log(L"Cannot open termination target pid="+to_wstring(member.pid));
     if(p){
-      if(matches(p)&&alive())TerminateProcess(p,0);
+      if(matches(p)&&alive()&&!safety::protectedProcess(member.pid)){
+        safety::log(L"Force termination pid="+to_wstring(member.pid));
+        if(!TerminateProcess(p,0))safety::log(L"Termination failed error="+to_wstring(GetLastError()));
+        else safety::log(L"Termination accepted pid="+to_wstring(member.pid));
+      }else safety::log(L"Blocked termination pid="+to_wstring(member.pid));
       CloseHandle(p);
     }
   }
@@ -46,11 +51,15 @@ inline bool requestExit(vector<RM_UNIQUE_PROCESS>&roots){
   if(RmGetList(session.id,&needed,&count,affected.data(),&reasons)||reasons||!count)return false;
   for(UINT i=0;i<count;i++){
     auto &entry=affected[i];
-    if(entry.ApplicationType==RmService||entry.ApplicationType==RmCritical||entry.ApplicationType==RmExplorer||
+    if(safety::protectedProcess(entry.Process.dwProcessId)||entry.ApplicationType==RmService||entry.ApplicationType==RmCritical||entry.ApplicationType==RmExplorer||
        none_of(roots.begin(),roots.end(),[&](auto&r){return r.dwProcessId==entry.Process.dwProcessId&&
          CompareFileTime(&r.ProcessStartTime,&entry.Process.ProcessStartTime)==0;}))return false;
   }
   try{
+    for(auto&r:roots){
+      if(safety::protectedProcess(r.dwProcessId))return false;
+      safety::log(L"Normal exit request pid="+to_wstring(r.dwProcessId));
+    }
     auto job=async(std::launch::async,[&](){return RmShutdown(session.id,0,nullptr);});
     auto until=GetTickCount64()+4000;
     bool cancelled=false;
@@ -60,12 +69,14 @@ inline bool requestExit(vector<RM_UNIQUE_PROCESS>&roots){
         Sleep(20);
       }
     }
-    return job.get()==ERROR_SUCCESS;
+    DWORD result=job.get();safety::log(L"Normal exit result="+to_wstring(result));
+    return result==ERROR_SUCCESS;
   }catch(const system_error&){return false;}
 }
 inline void closeRule(const Rule&r){
   auto file=r.file;
-  if(!allowed(file)){warn(L"Protected or shared application skipped: "+leaf(file));return;}
+  safety::log(S(appLabel(r.action))+L" target="+leaf(file));
+  if(!allowed(file)){safety::log(L"Protected or shared target skipped");warn(L"Protected or shared application skipped: "+leaf(file));return;}
   vector<Member> candidates;
   auto scan=processes(&candidates);
   Group g{file,{},false};
@@ -77,6 +88,7 @@ inline void closeRule(const Rule&r){
   auto uncertain=[&](const Snapshot&s){return !s.complete||s.unreadable.count(leaf(file));};
   auto running=[&](const Snapshot&s){return any_of(s.paths.begin(),s.paths.end(),[&](auto&x){return equal(file,x.second);});};
   if(g.members.empty()){
+    safety::log(L"No verified matching target");
     if(uncertain(scan)||running(scan))warn(L"Cannot verify this app. Select its main entry in Close app: "+leaf(file));
     return;
   }
@@ -84,6 +96,7 @@ inline void closeRule(const Rule&r){
   vector<ProcessRef> refs;
   vector<RM_UNIQUE_PROCESS> requests;
   for(auto&m:g.members){
+    safety::log(L"Candidate "+leaf(m.file)+L" pid="+to_wstring(m.pid));
     refs.emplace_back(m);
     if(refs.back().alive()&&any_of(roots.begin(),roots.end(),[&](auto&x){return sameInstance(m,x);}))
       requests.push_back({m.pid,{DWORD(m.born),DWORD(m.born>>32)}});
@@ -128,6 +141,7 @@ inline void closeRule(const Rule&r){
       return equal(x.second,m.file)&&none_of(scan.paths.begin(),scan.paths.end(),[&](auto&old){return old.first==x.first;});
     }))remains=true;
   }
+  safety::log(L"Still running="+to_wstring(remains)+L" uncertain="+to_wstring(uncertain(after)));
   if(remains)warn(leaf(file)+L" is still running or restarted. Check its tray menu."+
       (r.action==CloseFully?S(L" Force fallback is off."):S()));
   else if(uncertain(after))warn(L"Could not confirm full exit of "+leaf(file));

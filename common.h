@@ -299,6 +299,7 @@ vector<BLUETOOTH_DEVICE_INFO> paired() {
 constexpr UINT factoryMsg=WM_APP+60, getKeyMsg=WM_APP+61, changeKeyMsg=WM_APP+62,
                boundMsg=WM_APP+63, resultMsg=WM_APP+64, restoredMsg=WM_APP+65;
 
+S logPath(){return dir+L"\\diagnostics.log";}
 S optionsPath(){return dir+L"\\options.dat";}
 #include "actions.h"
 constexpr UINT optionsChanged=WM_APP+80,backupMsg=WM_APP+81;
