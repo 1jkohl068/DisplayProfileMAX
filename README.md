@@ -12,6 +12,8 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 
 **[Download the portable ZIP](https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v0.9.6-beta/DisplayProfileMAX-Beta-0.9.6-portable-win64.zip)** · Extract everything into a writable folder and open **DisplayProfileMAX.exe**. Keep both programs and **Portable.txt** together. No setup or administrator rights are needed to run the app. Profiles and settings stay in the adjacent **Data** folder. To move profiles from an installation, use Edit → Back up settings, exit the installed tray app and use Edit → Restore backup in the portable copy. Portable mode ignores sign-in registration and does not register file associations. Keep a private copy of your Data folder before moving or updating.
 
+[Verify downloads and rebuild](BUILDING.md) · [Windows permissions](PERMISSIONS.md) · [Report a security issue](SECURITY.md)
+
 ## Features
 
 - **Quick editing** — select a profile and click Edit. Expand a section to change it, filter out unused features and save directly or save and apply. The name and shortcut remain visible as you scroll.
@@ -154,6 +156,8 @@ Select a profile and choose **Export** to save one .dpmax file. Click **Import**
 **File → Delete all profiles** clears saved profiles and recreates a blank Default. It leaves exported files, the startup preference and current Windows settings alone. Setup removal preserves profile data in %LOCALAPPDATA%\DisplayProfileMAXData. This fresh format does not load the earlier prototype's settings.
 
 ## Build and test
+
+For release builds, use the [rebuild and verification guide](BUILDING.md). The shared workflow checks repeatability and publishes SHA-256 checksums and GitHub build attestations. Beta 0.9.6 has [separately verified hashes](checksums/v0.9.6-beta.sha256) and predates automated attestations.
 
 On Debian with g++-mingw-w64-x86-64-posix, binutils-mingw-w64-x86-64 and g++ installed, run
 

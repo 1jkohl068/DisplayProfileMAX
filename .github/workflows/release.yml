@@ -1,0 +1,130 @@
+name: Build and verify DisplayProfile MAX
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths:
+      - '.github/workflows/release.yml'
+      - 'tools/**'
+      - 'build.sh'
+      - 'SECURITY.md'
+      - 'PERMISSIONS.md'
+      - 'BUILDING.md'
+  workflow_dispatch:
+    inputs:
+      publish:
+        type: boolean
+        description: Publish this main commit as a new release
+        default: false
+permissions: {}
+jobs:
+  build:
+    if: github.repository == '1jkohl068/DisplayProfileMAX' && (github.ref == 'refs/heads/main' || github.ref_type == 'tag')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate version and branch
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          tag=$(python3 tools/package.py --tag)
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then test "$tag" = "$GITHUB_REF_NAME"; fi
+      - name: Test, build twice and compare all files
+        run: sh tools/rebuild.sh
+      - name: Attest the installer, both programs, archives and checksums
+        id: provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4
+        with:
+          subject-path: 'dist/*'
+          create-storage-record: false
+      - name: Check provenance before publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+        run: |
+          for f in dist/*; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" --bundle "$BUNDLE" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$GITHUB_SHA"
+          done
+      - name: Pass verified files to the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: verified-release
+          path: dist/
+          if-no-files-found: error
+          retention-days: 3
+  publish:
+    needs: build
+    permissions:
+      contents: write
+      attestations: read
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: verified-release
+          path: dist
+      - name: Verify the transferred release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+          gh attestation verify dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$GITHUB_SHA"
+      - name: Publish once, with checksums
+        if: github.ref_type == 'tag' || inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag=$(python3 tools/package.py --tag)
+          version=${tag#v}
+          title="DisplayProfile MAX $version"
+          flags=()
+          if [[ $tag == *-beta ]]; then
+            version=${version%-beta}
+            title="DisplayProfile MAX Beta $version"
+            flags+=(--prerelease)
+          fi
+          if [[ $GITHUB_REF_TYPE == tag ]]; then
+            flags+=(--verify-tag)
+          elif gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+            echo "Tag already exists"; exit 1
+          fi
+          (cd dist && sha256sum --strict -c SHA256SUMS)
+          for f in dist/*; do
+            gh attestation verify "$f" --repo "$GITHUB_REPOSITORY" \
+              --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$GITHUB_SHA"
+          done
+          gh release create "$tag" dist/DisplayProfileMAXSetup.exe dist/*.zip dist/SHA256SUMS \
+            --target "$GITHUB_SHA" "${flags[@]}" --title "$title" --notes-file "RELEASE-$version.md"
+  # One-time checksum addition for the pre-workflow release. No binary replacement.
+  existing-checksums:
+    if: github.repository == '1jkohl068/DisplayProfileMAX' && github.ref == 'refs/heads/main' && github.event.before == '7a714e41e86b943c9c48e27bd451873e36696712'
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Check original downloads and attach their hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir historical
+          cp checksums/v0.9.6-beta.sha256 historical/SHA256SUMS
+          gh release download v0.9.6-beta -D historical -p '*.exe' -p '*.zip'
+          cd historical
+          unzip -q *-portable-win64.zip '*.exe'
+          sha256sum --strict -c SHA256SUMS
+          gh release upload v0.9.6-beta SHA256SUMS

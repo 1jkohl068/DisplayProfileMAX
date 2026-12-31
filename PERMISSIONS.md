@@ -1,0 +1,25 @@
+# Windows access and permissions
+
+DisplayProfile MAX is a Windows desktop application. Its tray program can remain active after the editor closes. Both normally run under your signed-in account. Windows may deny access to another account, an elevated program or hardware that lacks driver support.
+
+| Component or feature | Access and purpose |
+| --- | --- |
+| Installer and removal | Writes or removes application files in the chosen folder. If needed, Windows requests administrator consent for the file operation, such as writing under Program Files. Setup stores the install path under HKCU, creates a Start menu shortcut and starts the editor. Uninstall keeps user data. |
+| Sign-in and file association | Optional. Uses the current user's Run registry entry to launch the tray app at sign-in and HKCU Software Classes entries to open .dpmax files. The portable edition skips registration and requires a writable folder. |
+| State and recovery | Reads current display, device, window, app and power state to support recovery. Stores profiles, preferences, shortcut bindings, display history and startup snapshots in the data folder. Some window and process state stays in memory. Reset cannot restore unsaved work. |
+| Displays and desktop | Reads connected displays and supported modes. Can enable or disable displays, change primary, layout, mode, scaling, HDR and compatible panel brightness. Can change theme registry settings, screen timeouts and power plans. Night light and Do not disturb can open and operate Windows Settings through UI Automation. |
+| Programs and windows | Reads process IDs, executable paths, product metadata, ownership, start times, window titles and placement. Can start programs, move or focus windows, send close requests or ask Windows Restart Manager to close verified processes. Force rules can terminate processes and lose unsaved work. Shell protections apply to built-in app closing. |
+| Shortcuts and triggers | Registers configured hotkeys with Windows. Optional triggers inspect display changes, running programs, time, controller buttons via XInput or Valve device reports via Raw Input. The app does not save a history of typed keys. |
+| Audio and Bluetooth | Enumerates audio endpoints, sessions and paired devices. Can change playback and microphone defaults, adjust volume and request Bluetooth connections. It does not record microphone audio. |
+| Steam, streaming and Wallpaper Engine | Uses Steam commands, local installation paths, workshop metadata and preview images. Can open a browser URL and send F11 to the selected browser. External programs may access their own services. |
+| Scripts, lighting and shortcuts | Can run configured batch files, PowerShell scripts or third-party utilities under your account. These can access your files and the network independently. Stream Deck shortcuts invoke saved profiles. Only trust scripts and backups you have reviewed. |
+| Import, export and backups | Reads and writes selected files. Single-profile import previews changes, strips certain actions including scripts and converts force rules to window-close requests. Full backups may retain scripts, automatic triggers and executable paths. They may also contain identifiers and usernames. |
+| Updates and feedback | A manual update check contacts GitHub over HTTPS. Approved installer downloads are compared with the GitHub asset digest before launch. Portable users get a release link. The feedback link opens an external form. These services can see standard request information such as IP addresses. |
+
+## Local storage and diagnostics
+
+Installed copies use `%LOCALAPPDATA%\DisplayProfileMAXData`. Portable copies use the adjacent `Data` directory. The optional beta log defaults to on. It can include timestamps, profile indexes, action categories, executable names, process IDs, display modes, positions, shell status and errors. The app retains `diagnostics.log` and one rotated log, up to 1 MiB each. Use **Options → View log** to review it and clear **Keep a local diagnostic log** to stop writing. Exit the tray program before deleting logs.
+
+The display interruption marker operates independently of logging. A failed or interrupted display switch can enable stabilization and display a notification. This does not establish the cause of the problem.
+
+DisplayProfile MAX has no account or telemetry service. It does not upload profiles or logs automatically. Check what is inside a backup, screenshot or report before sharing. See [Security policy](SECURITY.md) for reporting concerns.
