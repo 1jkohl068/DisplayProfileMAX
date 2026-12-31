@@ -1,3 +1,4 @@
+#include "client_paths.h"
 #include "safety.h"
 #include "actions.h"
 #include "edit_scroll.h"
@@ -104,6 +105,39 @@ void beta9(){
  v[0].options.push_back({Chain,L"TV",L"",L"",{}});assert(!validChains(v));
  b.keys[3]='Q';assert(!parseBackup(backupText(b),tmp));
 }
+void beta96(){
+ using namespace appswitch;
+ const S root=L"C:\\Users\\Tester\\AppData\\Local\\Discord\\";
+ const S old=root+L"app-1.0.9275\\Discord.exe";
+ const S phoenix=root+L"phoenix-2.0.101652\\Discord.exe";
+ const S latest=root+L"app-1.0.9999\\Discord.exe";
+ assert(discordPath(old,root)&&discordPath(phoenix,root));
+ assert(discordPath(root+L"Phoenix\\DISCORD.EXE",root));
+ assert(!discordPath(root+L"phoenix-1.\\Discord.exe",root));
+ assert(!discordPath(root+L"app-..\\Discord.exe",root));
+ assert(!discordPath(root+L"app-2.1\\other\\Discord.exe",root));
+ assert(!discordPath(root+L"app-2.1\\NotDiscord.exe",root));
+ assert(!discordPath(L"D:\\Discord\\app-1.2\\Discord.exe",root));
+ assert(!discordPath(phoenix,L""));
+ Snapshot scan{true,{{11,phoenix},{12,phoenix},{13,L"D:\\Discord.exe"}},{}};
+ auto live=resolveDiscord(old,root,scan);
+ assert(live.file==phoenix&&!live.ambiguous);
+ LaunchGuard guard;
+ assert(guard.check(scan,live.file,0,[](S,S){return false;})==Decision::Running);
+ scan.paths.push_back({14,latest});
+ assert(resolveDiscord(old,root,scan).ambiguous);
+ assert(resolveDiscord(phoenix,root,scan).file==phoenix);
+ assert(resolveDiscord(L"D:\\other\\Discord.exe",root,scan).file==L"D:\\other\\Discord.exe");
+ scan.paths.clear();
+ assert(resolveDiscord(old,root,scan).file==old);
+ S steam=L"D:\\Steam\\steam.exe";
+ assert(steamClient(steam)==steam);
+ assert(steamClient(L"D:\\Steam\\bin\\cef\\cef.win7x64\\steamwebhelper.exe")==steam);
+ assert(steamClient(L"D:\\Steam\\steamapps\\game.exe").empty());
+ assert(steamClient(L"C:\\Temp\\steamwebhelper.exe").empty());
+ assert(steamWindowTitle(L"Steam")&&!steamWindowTitle(L"Friends List")&&!steamWindowTitle(L"Steam Big Picture Mode"));
+ assert(!forceApproved(CloseFully)&&!forceApproved(CloseWindowOnly)&&forceApproved(CloseWithFallback));
+}
 void beta95(){
  using namespace safety;
  assert(protectedPid(0,10,20)&&protectedPid(10,10,20)&&protectedPid(20,10,20));
@@ -190,6 +224,7 @@ void beta92(){
 int main() {
   beta94();
   beta95();
+  beta96();
   // Expanded headers stay in place, including when another row collapses.
   assert(editOffset(245-147,850,378)==98);
   assert(editOffset(98-147,650,378)==0);
@@ -428,5 +463,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "Beta 0.9.5 shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "Beta 0.9.6 Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

@@ -34,15 +34,19 @@ bool launchTracked(const S &file){
   launched[file]=x.hProcess;
   return true;
 }
-struct ForegroundRequest {set<DWORD> ids;HWND window=nullptr;};
-BOOL CALLBACK findAppWindow(HWND w,LPARAM param){
-  auto&req=*(ForegroundRequest*)param;
-  DWORD pid=0;GetWindowThreadProcessId(w,&pid);
-  if(!req.ids.count(pid)||!IsWindowVisible(w)||GetWindow(w,GW_OWNER)||
-     (GetWindowLongPtrW(w,GWL_EXSTYLE)&WS_EX_TOOLWINDOW)||!GetWindowTextLengthW(w))return TRUE;
-  req.window=w;return FALSE;
-}
-void openOnce(const S &file,bool recovering=false,bool foreground=false) {
+#include "foreground.h"
+void openOnce(const S &requested,bool recovering=false,bool foreground=false) {
+  auto scan=processes();
+  auto client=appswitch::resolveDiscord(requested,appswitch::discordRoot(),scan);
+  if(client.ambiguous){warn(L"Multiple Discord clients are active. Select the running app again.");return;}
+  S file=client.file;
+  auto steam=appswitch::steamClient(file);
+  if(!steam.empty()&&!appswitch::equal(steam,file)){
+    if(none_of(scan.paths.begin(),scan.paths.end(),[&](auto&row){return matchApp(row.second,steam);})){
+      warn(L"Select Steam.exe in Open app instead of a Steam helper.");return;
+    }
+    file=steam;
+  }
   static appswitch::LaunchGuard guard;
   BY_HANDLE_FILE_INFORMATION target{};
   bool known = fileInfo(file, target);
@@ -59,25 +63,13 @@ void openOnce(const S &file,bool recovering=false,bool foreground=false) {
                candidate.nFileIndexHigh == target.nFileIndexHigh &&
                candidate.nFileIndexLow == target.nFileIndexLow;
   };
-  // Scan immediately before each Open. An earlier rule can start another
-  // application, and a background or tray process may have no windows.
+  // Background and tray processes count even without a visible window.
   if(recovering)guard.recent.erase(file);
-  auto scan=processes();
   auto decision = guard.check(scan, file, GetTickCount64(), same);
   if(foreground&&decision==appswitch::Decision::Running){
-    if(matchApp(leaf(file),L"steam.exe")){
-      if(!launchApp(L"steam://open/main"))warn(L"Steam could not be brought forward.");
-      return;
-    }
-    ForegroundRequest req;
-    for(auto&[pid,path]:scan.paths)if(matchApp(path,file)||same(file,path))req.ids.insert(pid);
-    EnumWindows(findAppWindow,(LPARAM)&req);
-    if(auto w=req.window){
-      if(IsIconic(w))ShowWindowAsync(w,SW_RESTORE);
-      if(!SetForegroundWindow(w)&&GetForegroundWindow()!=w){
-        FlashWindow(w,TRUE);warn(L"Windows blocked focus for "+leaf(file));
-      }
-    }else warn(leaf(file)+L" is running without a visible window. No second instance was opened.");
+    set<DWORD> ids;
+    for(auto&[pid,path]:scan.paths)if(matchApp(path,file)||same(file,path))ids.insert(pid);
+    activation::focus(file,scan,ids);
     return;
   }
   if (decision == appswitch::Decision::Unknown)

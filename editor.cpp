@@ -113,6 +113,11 @@ void syncAppControls(){
  send(47,CB_SETCURSEL,a==CloseWindowOnly?0:a==ForceGroup?2:a==LegacyForce?-1:1);
  SetDlgItemTextW(parentFor(49),49,a==LegacyForce?L"Legacy force exit":L"Close method");
  show(48,a==CloseFully||a==CloseWithFallback);
+ bool discord=a&&appswitch::discordPath(draft.rules[i].file,appswitch::discordRoot());
+ show(50,discord&&(a==CloseFully||a==CloseWindowOnly));
+ if(discord)SetDlgItemTextW(parentFor(50),50,a==CloseWindowOnly?
+   L"Discord can stay in the tray. Choose Fully close application to quit.":
+   L"If Discord stays in the tray, enable force termination above.");
  send(48,BM_SETCHECK,a==CloseWithFallback?BST_CHECKED:BST_UNCHECKED);
 }
 #include "accordion.h"
@@ -126,7 +131,7 @@ void render() {
   HWND first = nullptr;
   if (!page) {
     label(L"Profiles", 30, 22, 160, 44, 1);
-    label(L"Beta 0.9.5", 163, 36, 110);
+    label(L"Beta 0.9.6", 163, 36, 110);
     button(82,L"Choose features...",321,24,178);
     button(10, L"Create new profile", 513, 24, 177);
     first = control(12, L"LISTBOX", L"", 30, 88, 242, 306,
@@ -231,6 +236,7 @@ void render() {
       Devices methods={{L"0",L"Close window"},{L"1",L"Fully close application"},{L"2",L"Force terminate application"}};
       combo(47,218,311,456,methods,L"1");
       check(48,L"Force terminate if the application fails to close normally",353,false);
+      label(L"",36,387,629,44,0,50);
       syncAppControls();
     }
     if(page==Streaming||page==Condition||page==Delay||page==Wallpaper)wizard9();else if(page>=Trigger)extraStep();
@@ -416,7 +422,7 @@ void command(int id, int code) {
     if(updater::running&&id!=12)return;
     if(id==89){DialogBoxW(app,MAKEINTRESOURCEW(18),host,generalOptions);return;}
     if(id==82){chooseFeatures();return;}
-    if(id==85){info(L"DisplayProfile MAX Beta 0.9.5\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX Beta 0.9.6\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if(id==80&&!updater::running){
       manageKeys();
@@ -540,7 +546,7 @@ void command(int id, int code) {
       int i=send(44,LB_GETCURSEL);
       if(i>=0&&i<int(v.size()))v.erase(v.begin()+i);
     }else{
-      S path=pickApplication(id==41?L"Close app":L"Open app",id==41);
+      S path=pickApplication(id==41?L"Close app":L"Open app",id==41,id==40);
       if(!exe(path))return;
       if(id==41&&!appswitch::allowed(path)){
         info(L"Choose a standalone desktop app. Windows components and shared hosts are excluded.",host);return;
@@ -805,6 +811,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
     return 1;
   int argc=0;
   auto args=CommandLineToArgvW(GetCommandLineW(), &argc);
+  bool afterSetup=args&&argc==2&&S(args[1])==L"--after-setup";
   S incoming;
   if (args && argc==3 && S(args[1])==L"--import") incoming=args[2];
   if (args) LocalFree(args);
@@ -826,7 +833,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   if (!trayWindow()) {
     ShellExecuteW(nullptr, L"open", core.c_str(), L"--tray", nullptr,
                   SW_SHOWNORMAL);
-    for (int i = 0; i < 60 && !trayWindow(); i++)
+    for (int i = 0; i < 200 && !trayWindow(); i++)
       Sleep(50);
   }
   if (!trayWindow()) {
@@ -864,7 +871,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(720), px(548)};
   AdjustWindowRect(&r, style, TRUE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.5 - Portable":L"DisplayProfile MAX Beta 0.9.5", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.9.6 - Portable":L"DisplayProfile MAX Beta 0.9.6", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);
@@ -874,6 +881,11 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   menus();
   render();
   ShowWindow(host, SW_SHOW);
+  if(afterSetup){
+    ShowWindow(host,SW_RESTORE);
+    SetWindowPos(host,HWND_TOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE|SWP_SHOWWINDOW);
+    SetWindowPos(host,HWND_NOTOPMOST,0,0,0,0,SWP_NOSIZE|SWP_NOMOVE);
+  }
   SetForegroundWindow(host);
   queueImport(incoming);
   MSG msg;

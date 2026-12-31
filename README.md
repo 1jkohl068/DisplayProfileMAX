@@ -4,13 +4,13 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 
 **Windows 11 x64** · [Downloads](https://github.com/1jkohl068/DisplayProfileMAX/releases) · [Source license](LICENSE)
 
-**[Download DisplayProfile MAX Beta 0.9.5](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.9.5-beta)** for Windows 11 x64. Exit any previous tray process before installing.
+**[Download DisplayProfile MAX Beta 0.9.6](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.9.6-beta)** for Windows 11 x64. Exit any previous tray process before installing.
 
-[Full Beta 0.9.5 changelog](RELEASE-0.9.5.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
+[Full Beta 0.9.6 changelog](RELEASE-0.9.6.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
 
-**Upgrading from 0.9.0** — install 0.9.5 manually once to enable beta update checks.
+**Upgrading from 0.9.0** — install 0.9.6 manually once to enable beta update checks.
 
-**[Download the portable ZIP](https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v0.9.5-beta/DisplayProfileMAX-Beta-0.9.5-portable-win64.zip)** · Extract everything into a writable folder and open **DisplayProfileMAX.exe**. Keep both programs and **Portable.txt** together. No setup or administrator rights are needed to run the app. Profiles and settings stay in the adjacent **Data** folder. To move profiles from an installation, use Edit → Back up settings, exit the installed tray app and use Edit → Restore backup in the portable copy. Portable mode ignores sign-in registration and does not register file associations. Keep a private copy of your Data folder before moving or updating.
+**[Download the portable ZIP](https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v0.9.6-beta/DisplayProfileMAX-Beta-0.9.6-portable-win64.zip)** · Extract everything into a writable folder and open **DisplayProfileMAX.exe**. Keep both programs and **Portable.txt** together. No setup or administrator rights are needed to run the app. Profiles and settings stay in the adjacent **Data** folder. To move profiles from an installation, use Edit → Back up settings, exit the installed tray app and use Edit → Restore backup in the portable copy. Portable mode ignores sign-in registration and does not register file associations. Keep a private copy of your Data folder before moving or updating.
 
 ## Features
 
@@ -24,7 +24,7 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 - **Displays** — select connected screens, turn others off and choose the primary monitor. DisplayProfile MAX uses local positions and display modes. Changed layouts have a 15-second confirmation timer by default. Re-enable it in Options after choosing Don’t show this again.
 - **Bluetooth and sound** — reconnect a paired device and switch playback and communications output.
 - **Explorer protection** — built-in close actions check the Windows desktop and taskbar process IDs. DisplayProfile MAX never automatically relaunches Explorer.
-- **Display stabilization** — optionally wait for five matching display readings before continuing a switch. Off by default. A failed or interrupted display change or a detected shell interruption can enable it with a notification. See [how detection works](RELEASE-0.9.5.md).
+- **Display stabilization** — optionally wait for five matching display readings before continuing a switch. Off by default. A failed or interrupted display change or a detected shell interruption can enable it with a notification. See [how detection works](RELEASE-0.9.6.md).
 - **Applications** — choose running programs or browse for an executable. Open an app once, close its windows or quit the whole app. Inspect grouped processes and optionally enable force termination.
 - **Steam** — open or close Steam, enter or exit Big Picture and return to the previous profile with a shortcut.
 - **Shortcuts and recovery** — check conflicts in Shortcut Manager and restore supported pre-switch settings from the tray menu or keyboard.
@@ -72,7 +72,7 @@ Saving a trigger starts monitoring it. Hiding a step changes the builder only. T
 | UI open | 5 MB | 0% | 0 MB |
 | UI closed, tray app running | 2 MB | 0% | 0 MB |
 
-These are earlier idle observations supplied by the project owner, not benchmarks for Beta 0.9.5. Memory varies with devices, loaded components, active triggers and recent actions. The wallpaper thumbnail browser runs only in the editor.
+These are earlier idle observations supplied by the project owner, not benchmarks for Beta 0.9.6. Memory varies with devices, loaded components, active triggers and recent actions. The wallpaper thumbnail browser runs only in the editor.
 
 ## Privacy and permissions
 
@@ -126,9 +126,9 @@ DisplayProfile MAX rejects duplicate combinations, reserved keys and plain typin
 - **Bluetooth** tries to reconnect a paired device before switching sound. Prefer the audio entry for headphones. The classic entry requests supported installed services, which may have no effect if already enabled. Controllers may need waking or manual connection. LE-only devices may be absent. Check the tray menu for warnings.
 - **Sound** changes playback and communications defaults through Windows' undocumented PolicyConfig interface. Connect the device before configuring its output and use Refresh devices.
 - **Apps** opens a searchable list of running programs for Open app and Close app. Programs with visible windows appear first, followed by background apps. Use **Show processes** to inspect process IDs and paths. Close app groups matching instances and qualifying helpers under the main app. Check the path below the list, then double-click a row or choose **Select app**. Use **Refresh** to rescan or **Browse for .exe...** to choose a file manually.
-- **Open app** lets you select a command and check **Bring this app to the foreground if already running**. Windows may deny focus or an app may have no visible window. Steam has a dedicated main-window command. DisplayProfile MAX checks the current Windows session before each launch, including tray apps. It compares full paths and, when available, file identities. A different program with the same filename in another directory can still open. If Windows blocks a matching process lookup, DisplayProfile MAX skips the launch and reports a warning. Repeated launches are suppressed for five seconds while an app starts. If an app uses a separate launcher that exits, choose the actual running program from the list.
+- **Open app** lets you select a command and check **Bring this app to the foreground if already running**. Windows may deny focus or an app may have no visible window. Eligible hidden and minimized windows are restored. Steam activation checks the client and its web helpers, waits for its main window and can request the Library. DisplayProfile MAX checks the current Windows session before each launch, including tray apps. It compares full paths and, when available, file identities. A different program with the same filename in another directory can still open. If Windows blocks a matching process lookup, DisplayProfile MAX skips the launch and reports a warning. Repeated launches are suppressed for five seconds while an app starts. If an app uses a separate launcher that exits, choose the actual running program from the list.
 - **Close app** defaults to **Fully close application**. Select the rule to change its close method. **Close window** lets the app stay in the tray. **Fully close application** requests a normal exit, then checks for surviving or restarted processes. Turn on the optional force fallback only if you accept losing unsaved work. **Force terminate application** skips the normal exit attempt.
-- Grouping uses full executable paths in the current user session. Different executables must also have a matching parent chain, installation folder and matching product and company metadata. Windows components, known shared hosts and unverifiable processes are skipped. An app update that changes its path may require selecting it again. See the [release notes](RELEASE-0.9.5.md) for limits and compatibility.
+- Grouping uses full executable paths in the current user session. Different executables must also have a matching parent chain, installation folder and matching product and company metadata. Windows components, known shared hosts and unverifiable processes are skipped. If Discord changes its folder, a saved app rule can follow a single active classic or Phoenix version in the same local Discord installation. If multiple candidates are found or you use a different installation, select the running app again. Legacy force actions remain path-specific. See the [release notes](RELEASE-0.9.6.md) for limits and compatibility.
 - **Steam and Big Picture** lets a profile open or close Steam, enter or exit Big Picture, or leave Steam unchanged. Closing Steam requests a normal client exit and can interrupt games. With an Open Big Picture profile configured, Ctrl + Alt + F10 reapplies the previous profile.
 - **Options → Automatically close Steam Big Picture** starts off. Turn it on to exit Big Picture when switching directly from an Open Big Picture profile to one set to Leave unchanged. Explicit Steam actions take priority.
 - **Steam Input** users can assign a DisplayProfile MAX keyboard shortcut to a controller button in Steam's layout editor. DisplayProfile MAX does not modify Steam layouts or read account credentials.
@@ -137,7 +137,9 @@ DisplayProfile MAX rejects duplicate combinations, reserved keys and plain typin
 
 Choose **File → Check for updates**. Beta builds check recent published 0.x betas and stable releases. From 1.0 onward, only stable releases are checked. This contacts GitHub for [1jkohl068/DisplayProfileMAX](https://github.com/1jkohl068/DisplayProfileMAX/releases). No scheduled checks run in the tray. Portable copies offer to open the release page for a new ZIP. Exit the tray app and update both executables together, preserving Portable.txt and Data. For installed copies, if you approve a newer build, DisplayProfile MAX downloads the installer over HTTPS, checks the SHA-256 digest provided by GitHub, opens setup and requests that the tray app exit. Choose **Update** in setup. If the tray is busy, finish the switch and exit from its menu first. A cancelled setup leaves the installed version in place. Reopen it from Start.
 
-For maintainers, publish beta releases as GitHub prereleases with tags such as `v0.9.5-beta` and stable releases with tags such as `v1.0.0`. Attach the standalone `DisplayProfileMAXSetup.exe` asset. The updater rejects missing or mismatched installer digests. The build is unsigned.
+After a successful update, the installer opens the editor in front and starts the tray core. It does not leave the editor permanently on top.
+
+For maintainers, publish beta releases as GitHub prereleases with tags such as `v0.9.6-beta` and stable releases with tags such as `v1.0.0`. Attach the standalone `DisplayProfileMAXSetup.exe` asset. The updater rejects missing or mismatched installer digests. The build is unsigned.
 
 ## Moving existing profiles
 

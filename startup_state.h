@@ -39,6 +39,12 @@ bool bigPicture(){
   return false;
 }
 bool requestSteam(int action){
+  if(action==3){
+    auto scan=processes();
+    for(auto&[pid,path]:scan.paths)if(matchApp(leaf(path),L"steam.exe")){
+      activation::focus(path,scan,{pid});return true;
+    }
+  }
   if(action==2&&!bigPicture())return true;
   if(action==4&&!steamRunning())return true;
   static const wchar_t *commands[]={L"",L"steam://open/bigpicture",L"steam://close/bigpicture",

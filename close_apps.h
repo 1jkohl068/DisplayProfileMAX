@@ -79,12 +79,27 @@ inline void closeRule(const Rule&r){
   if(!allowed(file)){safety::log(L"Protected or shared target skipped");warn(L"Protected or shared application skipped: "+leaf(file));return;}
   vector<Member> candidates;
   auto scan=processes(&candidates);
+  if(r.action!=LegacyForce){
+    auto client=resolveDiscord(file,discordRoot(),scan);
+    if(client.ambiguous){
+      safety::log(L"Discord selection ambiguous");
+      warn(L"Multiple Discord installations are active. Select the running Discord app again.");return;
+    }
+    if(!equal(file,client.file)){
+      file=client.file;
+      safety::log(L"Resolved Discord to a running version in the same installation");
+    }
+  }
   Group g{file,{},false};
   if(r.action==CloseWindowOnly||r.action==LegacyForce){
     for(auto&m:candidates)if(equal(m.file,file))g.members.push_back(m);
   }else{
     for(auto&group:groupApps(candidates))if(equal(group.file,file)){g=move(group);break;}
   }
+  // Phoenix can be a child of the Discord launcher. A matching child
+  // never grants permission to close a different parent executable.
+  if(g.members.empty()&&discordPath(file,discordRoot()))
+    for(auto&m:candidates)if(equal(m.file,file))g.members.push_back(m);
   auto uncertain=[&](const Snapshot&s){return !s.complete||s.unreadable.count(leaf(file));};
   auto running=[&](const Snapshot&s){return any_of(s.paths.begin(),s.paths.end(),[&](auto&x){return equal(file,x.second);});};
   if(g.members.empty()){
@@ -136,6 +151,9 @@ inline void closeRule(const Rule&r){
   if(!waitAction(600))return;
   auto after=processes();
   bool remains=alive()||running(after);
+  if(discordPath(file,discordRoot()))for(auto&entry:after.paths)
+    if(discordPath(entry.second,discordRoot())&&none_of(scan.paths.begin(),scan.paths.end(),
+       [&](auto&old){return equal(old.second,entry.second);}))remains=true;
   for(auto&m:g.members){
     if(!equal(m.file,file)&&any_of(after.paths.begin(),after.paths.end(),[&](auto&x){
       return equal(x.second,m.file)&&none_of(scan.paths.begin(),scan.paths.end(),[&](auto&old){return old.first==x.first;});
@@ -143,7 +161,7 @@ inline void closeRule(const Rule&r){
   }
   safety::log(L"Still running="+to_wstring(remains)+L" uncertain="+to_wstring(uncertain(after)));
   if(remains)warn(leaf(file)+L" is still running or restarted. Check its tray menu."+
-      (r.action==CloseFully?S(L" Force fallback is off."):S()));
+      (r.action==CloseFully?S(L" Enable force fallback in the close rule if needed."):S()));
   else if(uncertain(after))warn(L"Could not confirm full exit of "+leaf(file));
 }
 }

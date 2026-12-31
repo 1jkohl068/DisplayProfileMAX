@@ -1,5 +1,16 @@
 #pragma once
 #include "shell_guard.h"
+#include "client_paths.h"
+namespace appswitch {
+inline const S& discordRoot(){
+ static const S path=[](){
+   wchar_t dir[MAX_PATH]{};
+   if(FAILED(SHGetFolderPathW(nullptr,CSIDL_LOCAL_APPDATA,nullptr,0,dir)))return S{};
+   return S(dir)+L"\\Discord\\";
+ }();
+ return path;
+}
+}
 #include "app_groups.h"
 S imagePath(HANDLE h) {
   wchar_t b[32768];

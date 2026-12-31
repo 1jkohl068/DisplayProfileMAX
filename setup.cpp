@@ -186,6 +186,19 @@ INT_PTR CALLBACK dialog(HWND w,UINT m,WPARAM a,LPARAM) {
   if (!shortcut()) info(L"Couldn't create a shortcut. Open "+core,w);
   if (!setStartup(IsDlgButtonChecked(w,53)==BST_CHECKED)) info(L"Couldn't change startup.",w);
   if (!associate(IsDlgButtonChecked(w,59)==BST_CHECKED)) info(L"Check the .dpmax association in Windows Default apps.",w);
+  // Start the visible editor from the foreground setup dialog. The editor
+  // starts its matching tray core in the current user's session.
+  SHELLEXECUTEINFOW start{sizeof(start)};
+  start.fMask=SEE_MASK_NOCLOSEPROCESS|SEE_MASK_FLAG_NO_UI;
+  start.hwnd=w;start.lpFile=ui.c_str();start.lpDirectory=installDir.c_str();
+  start.lpParameters=L"--after-setup";start.nShow=SW_SHOWNORMAL;
+  if(!ShellExecuteExW(&start)){
+    if(!launchApp(core))info(L"Open DisplayProfile MAX from the Start menu.",w);
+  }else if(start.hProcess){
+    DWORD pid=GetProcessId(start.hProcess);
+    if(pid)AllowSetForegroundWindow(pid);
+    CloseHandle(start.hProcess);
+  }
   EndDialog(w,1);return TRUE;
 }
 int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int) {
@@ -211,6 +224,5 @@ int WINAPI wWinMain(HINSTANCE h,HINSTANCE,PWSTR,int) {
     info(L"DisplayProfile MAX Setup is already open.");return 1;
   }
   auto result=DialogBoxW(h,MAKEINTRESOURCEW(20),nullptr,dialog);
-  if (result==1 && !launchApp(core)) info(L"Open DisplayProfile MAX from the Start menu.");
   CoUninitialize();return result==-1;
 }

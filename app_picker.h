@@ -2,7 +2,7 @@
 #include "processes.h"
 struct AppPicker {
   S title, choice;
-  bool closing=false,expanded=false;
+  bool closing=false,expanded=false,opening=false;
   vector<appswitch::Group> apps;
   bool complete = false;
   static BOOL CALLBACK window(HWND w, LPARAM ptr) {
@@ -26,8 +26,9 @@ struct AppPicker {
       map<S,size_t,appswitch::IgnoreCase> ids;
       for(auto&[pid,file]:scan.paths){
         if(file.size()>1024||appswitch::equal(file,core)||appswitch::equal(file,ui))continue;
-        auto row=ids.emplace(file,apps.size());
-        if(row.second)apps.push_back({file,{},false});
+        auto client=opening?appswitch::steamClient(file):S();
+        auto row=ids.emplace(!client.empty()&&exists(client)?client:file,apps.size());
+        if(row.second)apps.push_back({row.first->first,{},false});
         apps[row.first->second].members.push_back({pid,0,0,file});
       }
     }
@@ -150,8 +151,8 @@ struct AppPicker {
     return TRUE;
   }
 };
-S pickApplication(S action,bool closing=false) {
-  AppPicker picker;picker.closing=closing;
+S pickApplication(S action,bool closing=false,bool opening=false) {
+  AppPicker picker;picker.closing=closing;picker.opening=opening;
   picker.title = L"DisplayProfile MAX   /   " + action;
   auto result = DialogBoxParamW(app, MAKEINTRESOURCEW(14), host,
                                 AppPicker::dialog, (LPARAM)&picker);
