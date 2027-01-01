@@ -82,7 +82,7 @@ jobs:
           gh attestation verify dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$GITHUB_SHA"
       - name: Publish once, with checksums
-        if: github.ref_type == 'tag' || inputs.publish || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '0368fd3b1522bbbfc60f5992d1de38ca3c0e32c1')
+        if: github.ref_type == 'tag' || inputs.publish || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'a59edcdde2a73d37baee8e2662131191c907a49c')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -91,11 +91,12 @@ jobs:
           title="DisplayProfile MAX $version"
           flags=()
           if [[ "$GITHUB_REF_TYPE" == branch && "$GITHUB_EVENT_NAME" == push ]]; then
-            test "$tag" = "v1.0.0-rc.3"
+            test "$tag" = "v1.0.0-rc.4"
           fi
           if [[ $tag == *-rc.* ]]; then
             title="DisplayProfile MAX ${version%-rc.*} Release Candidate ${version##*.}"
             flags+=(--prerelease)
+            if [[ $tag == v1.0.0-rc.4 ]]; then title="DisplayProfile MAX RC4 - Update bridge only"; fi
           elif [[ $tag == *-beta ]]; then
             version=${version%-beta}
             title="DisplayProfile MAX Beta $version"

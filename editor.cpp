@@ -478,7 +478,7 @@ void command(int id, int code) {
     if(add)id=14;
     if(id==86){PostMessageW(host,WM_CLOSE,0,0);return;}
     if(updater::running&&id!=12)return;
-    if(id==85){info(L"DisplayProfile MAX 1.0.0 RC3\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX 1.0.0 RC4\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if (id == 19) {
       updater::start();
@@ -1025,7 +1025,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(1060), px(696)};
   AdjustWindowRect(&r, style, FALSE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX 1.0.0 RC3 - Portable":L"DisplayProfile MAX 1.0.0 RC3", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX 1.0.0 RC4 - Portable":L"DisplayProfile MAX 1.0.0 RC4", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);
@@ -1042,6 +1042,8 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   }
   SetForegroundWindow(host);
   queueImport(incoming);
+  if(afterSetup && incoming.empty() && ask(host,L"RC4 is an update bridge. Beta 0.10.0 and later replace the earlier release candidates. Check for the new beta now?"))
+    updater::start();
   MSG msg;
   while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
 

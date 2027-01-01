@@ -228,6 +228,14 @@ void beta92(){
   assert(selectUpdate("["+next+"]",{1,0,0},r)&&r.tag.empty());
   for(auto bad:{"1.0.0-rc.0","1.0.0-rc.01","1.0.0-rc.","1.0.0-rc.65536","1.0.0-rc.2/"})
     assert(!parseVersion(bad,installed));
+  string bridge=R"({"prerelease":true,"tag_name":"v1.0.0-rc.4"})";
+  string newer=R"({"prerelease":true,"tag_name":"v0.10.0-beta"})";
+  string feed="["+bridge+","+next+","+newer+","+beta+"]";
+  assert(parseVersion("1.0.0-rc.3",installed)&&selectUpdate(feed,installed,r)&&r.tag=="v1.0.0-rc.4");
+  assert(parseVersion("1.0.0-rc.4",installed)&&selectUpdate(feed,installed,r)&&r.tag=="v0.10.0-beta");
+  assert(selectUpdate("["+bridge+","+beta+"]",installed,r)&&r.tag.empty());
+  assert(selectUpdate(feed,{0,10,0},r)&&r.tag.empty());
+  assert(selectUpdate("["+newer+","+stable+"]",installed,r)&&r.tag=="v1.0.0");
   string draft=R"({"draft":true,"prerelease":true,"tag_name":"v0.9.9-beta"})";
   string future=R"({"prerelease":true,"tag_name":"v1.2.0-beta"})";
   assert(selectUpdate("["+draft+","+beta+"]",{0,9,2},r)&&r.tag=="v0.9.3-beta"&&r.digest==digest);

@@ -5,7 +5,7 @@
 #include <algorithm>
 namespace releases {
 using namespace std;
-constexpr char currentVersion[] = "1.0.0-rc.3";
+constexpr char currentVersion[] = "1.0.0-rc.4";
 // Stable sorts after every release candidate of the same version.
 using Version = array<int, 4>;
 bool parseVersion(string s, Version &v) {
@@ -137,7 +137,11 @@ inline bool selectUpdate(const string&json,Version installed,Release&best){
  auto begin=json.find_first_not_of(" \r\t\n"),end=json.find_last_not_of(" \r\t\n");
  if(begin==string::npos||json[begin]!='['||json[end]!=']')return false;
  int depth=0;bool quote=false;size_t start=0;
- Version highest=installed;
+ // RC4 is the one-time bridge. Retire RC1-4 once on the beta track.
+ const Version bridge{1,0,0,4-65536};
+ const Version floor{0,10,0,0};
+ bool migrating=installed==bridge;
+ Version highest=migrating?Version{0,9,999999,0}:installed;
  for(size_t i=begin+1;i<end;i++){
    char c=json[i];
    if(quote){if(c=='\\')++i;else if(c=='"')quote=false;continue;}
@@ -155,6 +159,8 @@ inline bool selectUpdate(const string&json,Version installed,Release&best){
    if(betaTag&&(v[0]>=1||v[3]))continue;
    if(r.beta!=(betaTag||v[3]<0))continue;
    if(r.beta&&installed[0]>=1&&!installed[3])continue;
+   if((migrating||(installed[0]==0&&installed>=floor))&&v[3]&&v<=bridge)continue;
+   if(migrating&&v[0]==0&&(!betaTag||v<floor))continue;
    if(v[3]&&installed[3]&&!equal(v.begin(),v.begin()+3,installed.begin()))continue;
    if(v>highest||(v==highest&&best.beta&&!r.beta)){highest=v;best=r;}
  }
