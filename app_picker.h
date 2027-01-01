@@ -202,12 +202,12 @@ struct AppPicker {
     return TRUE;
   }
 };
-S pickApplication(S action,bool closing=false,bool opening=false) {
+S pickApplication(S action,bool closing=false,bool opening=false,HWND owner=host) {
   AppPicker picker;picker.closing=closing;picker.opening=opening;
   picker.title = L"DisplayProfile MAX   /   " + action;
-  auto result = DialogBoxParamW(app, MAKEINTRESOURCEW(14), host,
+  auto result = DialogBoxParamW(app, MAKEINTRESOURCEW(14), owner,
                                 AppPicker::dialog, (LPARAM)&picker);
   if (result == -1)
-    return choose(host);
+    return choose(owner);
   return result == IDOK ? picker.choice : L"";
 }

@@ -117,7 +117,9 @@ struct Snapshot {
 unique_ptr<Snapshot> undo;
 bool applied=false;
 ULONGLONG deadline=0;
+ULONGLONG switchGeneration=0;
 void forgetSwitch(){
+ ++switchGeneration;
  KillTimer(host,96);deadline=0;undo.reset();applied=false;
 }
 bool waitAction(DWORD ms){

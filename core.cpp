@@ -348,6 +348,7 @@ bool displays(const Profile &p,bool restoring=false,int attempt=0) {
 #include "display_events.h"
 #include "switch.h"
 #include "automations.h"
+#include "condition_engine.h"
 #include "devices.h"
 void openUI() {
   if (auto w = editorWindow())
@@ -372,6 +373,8 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if(m==WM_TIMER&&a==safety::noticeID){safety::notifyChange();return 0;}
   if(m==undoMsg){if(busy||!undo)return 0;undoSwitch();return 1;}
   if(m==sampleMsg){safety::sample();return 0;}
+  if(m==WM_TIMER&&a==117){profileRules::evaluate();return 0;}
+  if((m==WM_TIMER&&a==118)||m==WM_APP+118){profileRules::configure();return 0;}
   if(m==optionsChanged){if(!preferences().shutdownDisplays)DeleteFileW(displayMemory::pending().c_str());appearance::dark=preferences().dark;safety::logging=preferences().logging;safety::specs();devices::configure();return 0;}
   if(m==backupMsg)return restoreBackup();
   if(m==WM_INPUT)devices::input((HRAWINPUT)b);
@@ -422,6 +425,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     int result=replaceBindings(next,systemKeys,false,int(a));
     if(result!=1)return result;
     auto pref=preferences();
+    reconcileRules(pref.rules,profiles,next,b!=0);
     for(auto name:{&pref.connected,&pref.disconnected}){
       int i=named(profiles,*name);
       if(i>=0&&named(next,*name)<0)*name=count==next.size()?next[i].name:L"";
@@ -429,7 +433,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if(undo&&count==next.size()){
       int j=named(profiles,undo->name);if(j>=0)undo->name=next[j].name;
     }
-    if(!savePrefs(pref))notify(L"Check Steam Controller assignments.");
+    if(!savePrefs(pref))notify(L"Could not save automatic profile assignments.");
     if(named(next,old)<0)displayMemory::release();
     if(count!=next.size()&&named(next,old)<0)applied=false;
     profiles = next;

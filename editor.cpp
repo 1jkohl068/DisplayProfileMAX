@@ -59,6 +59,8 @@ S steam[] = {L"Leave unchanged", L"Open Big Picture", L"Exit Big Picture", L"Ope
 bool showingReset=false;
 #include "picker.h"
 #include "app_picker.h"
+#include "condition_sources.h"
+#include "condition_dialog.h"
 #include "features.h"
 #include "extra_editor.h"
 #include "wizard9.h"
@@ -270,7 +272,7 @@ void render() {
   if(!first)first=GetDlgItem(host,section==9?511:section==1?101:page?22:501);
   SetFocus(first?first:GetDlgItem(host,500));
 }
-bool commit(Profiles next, int pick) {
+bool commit(Profiles next, int pick,bool clearRules=false) {
   if(!validChains(next)){info(L"Check chained profiles for loops, deleted targets or more than 64 steps.",host);return false;}
   auto conflict=triggerConflict(next);
   if(!conflict.empty()){info(L"Another profile uses this trigger. Choose a different one.\n"+conflict,host);return false;}
@@ -280,7 +282,7 @@ bool commit(Profiles next, int pick) {
          host);
     return false;
   }
-  auto result=storeProfiles(next);
+  auto result=storeProfiles(next,0,clearRules);
   if(result!=1){
     info(saveError(result),host);
     return false;
@@ -514,6 +516,7 @@ void command(int id, int code) {
         if(code==LBN_DBLCLK&&!updater::running)applySelected();
       }
     }
+    if(id==642){profileRules::open();return;}
     if (id == 11) {
       requestImport(choose(host, true),true);
       return;
@@ -560,7 +563,7 @@ void command(int id, int code) {
         ask(host, L"Delete all profiles and their shortcuts? A blank Default "
                   L"will replace them. Exported files and current Windows "
                   L"settings stay unchanged."))
-      commit({Profile{}}, 0);
+      commit({Profile{}}, 0,true);
     return;
   }
   if(page==Wallpaper&&walls::gallery&&((id==201&&code==EN_CHANGE)||id==203||id==204||(id>=210&&id<216))){
@@ -816,7 +819,7 @@ void draw(DRAWITEMSTRUCT &d) {
     S name=buf;
     int font=chosen||nav||primary||id==512||id==302?2:0;
     static const map<int,Icon> glyphs={{500,Icon::profiles},{80,Icon::key},{89,Icon::settings},{598,Icon::help},
-      {10,Icon::plus},{11,Icon::in},{13,Icon::check},{14,Icon::edit},{20,Icon::left},{23,Icon::check},
+      {642,Icon::bolt},{10,Icon::plus},{11,Icon::in},{13,Icon::check},{14,Icon::edit},{20,Icon::left},{23,Icon::check},
       {512,Icon::plus},{513,Icon::clock},{516,Icon::undo},{517,Icon::refresh},{530,Icon::settings},
       {531,Icon::list},{532,Icon::game},{533,Icon::apps},{534,Icon::folder},{535,Icon::help},{550,Icon::key},
       {552,Icon::left},{19,Icon::refresh},{90,Icon::copy},{87,Icon::apps}};
@@ -1045,7 +1048,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(1060), px(696)};
   AdjustWindowRect(&r, style, FALSE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.10.0 - Portable":L"DisplayProfile MAX Beta 0.10.0", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX - Conditional profile preview (Portable)":L"DisplayProfile MAX Beta 0.10.0", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);

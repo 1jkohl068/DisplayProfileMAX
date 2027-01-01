@@ -1,14 +1,18 @@
 #pragma once
 #include "profiles.h"
+#include "conditional.h"
 #include <cstdint>
 #include <functional>
 struct Preferences {
+ profileRules::Rules rules;
  bool steam=false,toggle=true,confirm=true,tray=true,puck=false,wall=false;
  S connected,disconnected,engine;
  bool stabilize=false,logging=true,dark=true,overrideDisplays=false,shutdownDisplays=false;
 };
 inline void putPrefs(wostream& out,const Preferences &v){
- out<<L"Safety3 "<<v.overrideDisplays<<' '<<v.shutdownDisplays<<' '<<v.dark<<' '<<v.stabilize<<' '<<v.logging<<' '<<v.steam<<' '<<v.toggle<<' '<<v.confirm<<' '<<v.tray<<' '<<v.puck<<' '<<v.wall
+ if(!v.rules.empty()){out<<L"Safety5 ";profileRules::write(out,v.rules);}
+ else out<<L"Safety3 ";
+ out<<v.overrideDisplays<<' '<<v.shutdownDisplays<<' '<<v.dark<<' '<<v.stabilize<<' '<<v.logging<<' '<<v.steam<<' '<<v.toggle<<' '<<v.confirm<<' '<<v.tray<<' '<<v.puck<<' '<<v.wall
     <<' '<<quoted(v.connected)<<' '<<quoted(v.disconnected)<<' '<<quoted(v.engine)<<'\n';
 }
 inline bool getPrefs(wistream& in,Preferences &v){
@@ -16,6 +20,7 @@ inline bool getPrefs(wistream& in,Preferences &v){
  in>>ws;
  if(in.peek()==L'S'){
    S tag;if(!(in>>tag))return false;
+   if(tag==L"Safety4"||tag==L"Safety5"){if(!profileRules::read(in,v.rules,tag==L"Safety4"))return false;tag=L"Safety3";}
    if(tag==L"Safety3"&&!(in>>v.overrideDisplays>>v.shutdownDisplays))return false;
    if(tag==L"Safety2"||tag==L"Safety3"){if(!(in>>v.dark))return false;}
    else if(tag!=L"Safety1")return false;
@@ -27,6 +32,14 @@ inline bool getPrefs(wistream& in,Preferences &v){
 inline int named(const Profiles&v,const S&name){
  for(size_t i=0;i<v.size();i++)if(v[i].name==name)return int(i);
  return -1;
+}
+inline void reconcileRules(profileRules::Rules& rules,const Profiles& previous,const Profiles& next,bool clear){
+ if(clear){rules.clear();return;}
+ for(auto&r:rules){
+  int at=named(previous,r.profile);
+  if(at>=0&&previous.size()==next.size()&&named(next,r.profile)<0)r.profile=next[at].name;
+ }
+ rules.erase(remove_if(rules.begin(),rules.end(),[&](auto&r){return named(next,r.profile)<0;}),rules.end());
 }
 inline Profile withDefaultScreens(Profile p,int index,const vector<Screen>&before){
  if(p.restores(index)&&!before.empty()){p.screens=before;p.displayChoice=-1;}
@@ -132,6 +145,7 @@ inline bool parseBackup(const S&s,Backup&b){
  if(!b.keys[0]||!validOrder(b.order)||!in.good())return false;
  if(s.size()-size_t(in.tellg())>9000000)return false;
  b.profiles=parse(s.substr(size_t(in.tellg())));
+ for(auto&r:b.prefs.rules)if(named(b.profiles,r.profile)<0)return false;
  Bindings bindings;
  return !b.profiles.empty()&&validChains(b.profiles)&&triggerConflict(b.profiles).empty()&&!buildBindings(b.profiles,b.keys,bindings);
 }

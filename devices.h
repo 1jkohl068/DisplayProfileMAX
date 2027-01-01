@@ -92,7 +92,7 @@ void edge(){
  if(v.puck)activate(named(profiles,puck.connected?v.connected:v.disconnected),L"Steam Controller");
 }
 }
-void configureAll(){automatic::configure();devices::configure();}
+void configureAll(){automatic::configure();devices::configure();profileRules::configure();}
 bool restoreBackup(){
  Backup b;if(busy||!parseBackup(readText(settings+L".restore"),b))return false;
  Backup old{preferences(),systemKeys,readOrder(),startup(),profiles};

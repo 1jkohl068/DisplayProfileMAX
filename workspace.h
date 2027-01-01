@@ -141,7 +141,7 @@ HWND home(){
  auto first=listBox(12,14,186,248,313,59);
  for(auto&p:profiles)send(12,LB_ADDSTRING,0,(LPARAM)p.name.c_str());
  send(12,LB_SETCURSEL,selected);
- button(11,L"Import profile",18,517,240);
+ button(642,L"Conditional profile",18,517,240);
  button(516,L"Undo last switch",18,578,240);
  button(517,L"Reset all functions",18,631,240);
  label(L"",316,87,315,40,1,70);

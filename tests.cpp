@@ -319,7 +319,63 @@ void testSteamAndSequences(){
   c.options={{Chain,a.name,a.name,L"",{}}};
   assert(!validChains({a,b,c}));
 }
+void conditionalTests(){
+ namespace pr=profileRules;
+ pr::Rule r{L"Default",true,{{pr::Pad,L"",L""},{pr::Between,L"",L"",1140,1380},{pr::Running,L"Steam.exe",L"Steam",0,0,true}}};
+ assert(pr::validRule(r));
+ for(int bits=0;bits<8;bits++){
+   auto result=pr::match(r,[&](auto&t){return pr::truth(bits&(t.kind==pr::Pad?1:t.kind==pr::Between?2:4));});
+   assert(result==pr::truth((bits&3)==3||(bits&4)));
+ }
+ assert(pr::match(r,[](auto&t){return t.kind==pr::Running?pr::No:pr::Unknown;})==pr::Unknown);
+ assert(pr::match(r,[](auto&t){return t.kind==pr::Running?pr::Yes:pr::Unknown;})==pr::Yes);
+ pr::Edge e;
+ assert(!e.accept(pr::Yes)&&!e.accept(pr::Unknown)&&!e.accept(pr::Yes));
+ assert(!e.accept(pr::No)&&!e.accept(pr::Unknown)&&e.accept(pr::Yes)&&!e.accept(pr::Yes));
+ assert(pr::between(1140,1140,1380)&&!pr::between(1380,1140,1380));
+ assert(pr::between(0,1320,120)&&pr::between(1439,1320,120)&&!pr::between(120,1320,120));
+ pr::Gate g;
+ assert(!g.poll(r,pr::Yes,100,true)); // startup baseline
+ assert(!g.poll(r,pr::No,200,true));
+ r.duration=2;
+ assert(!g.poll(r,pr::Yes,300,true));
+ assert(!g.poll(r,pr::Unknown,1800,true));
+ assert(!g.poll(r,pr::Yes,2400,true));
+ assert(!g.poll(r,pr::Yes,4399,true));
+ assert(g.poll(r,pr::Yes,4400,true));
+ assert(!g.poll(r,pr::Yes,5000,true));
+ g.until=15000;
+ assert(!g.poll(r,pr::No,5500,true)&&!g.poll(r,pr::Yes,6000,true));
+ assert(!g.poll(r,pr::Yes,8100,true)&&!g.poll(r,pr::Yes,16000,true));
+ assert(!g.poll(r,pr::No,17000,true)&&!g.poll(r,pr::Yes,18000,false));
+ assert(!g.poll(r,pr::Yes,21000,true));
+ pr::Gate start;start.edge.last=pr::No;
+ assert(!start.poll(r,pr::Yes,100,true)&&start.poll(r,pr::Yes,2100,true));
+ assert(pr::preferred(9,2,8,0)&&pr::preferred(5,0,5,1)&&!pr::preferred(3,0,4,1));
+ r.restore=r.startup=r.onlyDefault=true;r.priority=9;r.cooldown=90;
+ auto trial=r;trial.terms={{pr::ChargeBelow,L"",L"",101}};
+ assert(!pr::validRule(trial));trial.terms[0].a=20;assert(pr::validRule(trial));
+ trial.priority=11;assert(!pr::validRule(trial));
+ wistringstream legacy(L"Safety4 1 \"Default\" 1 1 6 \"\" \"\" 0 0 0 0 0 1 0 1 0 1 1 1 0 0 \"\" \"\" \"\"");
+ Preferences old;assert(getPrefs(legacy,old)&&old.rules.size()==1&&!old.rules[0].startup&&old.rules[0].cooldown==4);
+ r.enabled=false;
+ assert(pr::match(r,[](auto&){return pr::Yes;})==pr::No);
+ Backup b,out;b.profiles={Profile{}};b.prefs.rules={r};
+ assert(parseBackup(backupText(b),out)&&backupText(out)==backupText(b));
+ auto next=b.profiles;next[0].name=L"Desk";
+ reconcileRules(b.prefs.rules,b.profiles,next,false);
+ assert(b.prefs.rules.at(0).profile==L"Desk");
+ assert(!parseBackup(backupText(b),out));
+ next.push_back(Profile{});
+ reconcileRules(b.prefs.rules,next,b.profiles,false);
+ assert(b.prefs.rules.empty());
+ b.prefs.rules={r};reconcileRules(b.prefs.rules,b.profiles,b.profiles,true);assert(b.prefs.rules.empty());
+ r.terms.front().either=true;assert(!pr::validRule(r));
+ wistringstream bad(L"1 \"Default\" 1 1 999 \"\" \"\" 0 0 0");
+ assert(!pr::read(bad,b.prefs.rules));
+}
 int main() {
+  conditionalTests();
   using installedApps::candidate;
   assert(candidate(LR"(C:\Program Files\Example\App.EXE)"));
   for(auto path:{LR"(\\server\app.exe)",LR"(C:\apps\..\app.exe)",LR"(C:\app.exe --flag)",LR"(C:\app.cmd)",LR"(C:\Windows\explorer.exe)",LR"(C:\app\Update.exe)",LR"(C:\app\unins000.exe)",LR"(C:\a.exe:app.exe)"})
