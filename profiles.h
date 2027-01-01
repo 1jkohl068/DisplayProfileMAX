@@ -39,9 +39,15 @@ struct Profile {
   S audio, audioName, bt, btName;
   vector<Rule> rules;
   vector<Screen> screens;
+  // Legacy profiles infer the behavior from their position in the list.
+  int displayChoice=-1;
+  bool restores(int index)const{
+    return screens.empty()&&!any_of(options.begin(),options.end(),[](auto&o){return o.kind==ModeOverride;})&&
+           (displayChoice==1||(displayChoice<0&&index==0));
+  }
   bool cycles()const{return any_of(options.begin(),options.end(),[](auto&o){return o.kind==Cycle;});}
   bool empty() const {
-    return options.empty() && !steam && audio.empty() && bt.empty() && rules.empty() &&
+    return displayChoice!=1 && options.empty() && !steam && audio.empty() && bt.empty() && rules.empty() &&
            screens.empty();
   }
 };
@@ -62,6 +68,7 @@ bool valid(const Profiles &v) {
         !clean(p.btName) || !clean(p.bt) || p.rules.size() > 48 ||
         p.screens.size() > 16)
       return false;
+    if(p.displayChoice < -1 || p.displayChoice>1 || (p.displayChoice>=0&&!p.screens.empty()))return false;
     if(p.options.size()>256)return false;
     for(auto&o:p.options)if(!sensible(o))return false;
     set<S> ids;
@@ -85,13 +92,15 @@ bool valid(const Profiles &v) {
 }
 S serialize(const Profiles &v) {
   wostringstream out;
-  bool extended=any_of(v.begin(),v.end(),[](auto&p){return !p.options.empty();});
-  out << (extended?L"DisplayProfileMAX3 ":L"DisplayProfileMAX2 ") << v.size() << '\n';
+  bool explicitMode=any_of(v.begin(),v.end(),[](auto&p){return p.displayChoice>=0;});
+  bool extended=explicitMode||any_of(v.begin(),v.end(),[](auto&p){return !p.options.empty();});
+  out << (explicitMode?L"DisplayProfileMAX4 ":extended?L"DisplayProfileMAX3 ":L"DisplayProfileMAX2 ") << v.size() << '\n';
   for (auto &p : v) {
     out << quoted(p.name) << ' ' << p.key << ' ' << p.steam << ' '
         << quoted(p.audio) << ' ' << quoted(p.audioName) << ' ' << quoted(p.bt)
         << ' ' << quoted(p.btName) << ' ' << p.rules.size() << ' '
         << p.screens.size() << '\n';
+    if(explicitMode)out<<p.displayChoice<<' ' ;
     if(extended){
       out<<p.options.size()<<'\n';
       for(auto&o:p.options){
@@ -120,7 +129,7 @@ Profiles parse(const S &data,bool manual=false) {
      all_of(magic.begin(),magic.end()-1,[](wchar_t c){
        return (c>=L'A'&&c<=L'Z')||(c>=L'a'&&c<=L'z');
      })) magic=S(L"DisplayProfileMAX")+magic.back();
-  if(magic!=L"DisplayProfileMAX2" && magic!=L"DisplayProfileMAX3")return {};
+  if(magic!=L"DisplayProfileMAX2" && magic!=L"DisplayProfileMAX3" && magic!=L"DisplayProfileMAX4")return {};
   Profiles v(n);
   for (auto &p : v) {
     int a, b;
@@ -128,7 +137,8 @@ Profiles parse(const S &data,bool manual=false) {
           quoted(p.audioName) >> quoted(p.bt) >> quoted(p.btName) >> a >> b) ||
         a < 0 || a > 48 || b < 0 || b > 16)
       return {};
-    if(magic==L"DisplayProfileMAX3"){
+    if(magic==L"DisplayProfileMAX4"&&!(in>>p.displayChoice))return {};
+    if(magic==L"DisplayProfileMAX3"||magic==L"DisplayProfileMAX4"){
       int count;
       if(!(in>>count)||count<0||count>256)return {};
       p.options.resize(count);
@@ -153,7 +163,7 @@ Profiles parse(const S &data,bool manual=false) {
 
 inline bool uses(const Profile&p,int kind){
  switch(kind){
- case Displays:return !p.screens.empty();
+ case Displays:return p.displayChoice==1||!p.screens.empty();
  case Apps:return !p.rules.empty();
  case Steam:return p.steam!=0;
  case Bluetooth:return !p.bt.empty();

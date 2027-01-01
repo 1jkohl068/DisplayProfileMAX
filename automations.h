@@ -68,7 +68,7 @@ void tick(int timer){
       last=L"Suppressed a rapid app-trigger loop. Check automatic switching rules.";
       notify(last);return;
     }
-    activate(idx);
+    activate(idx,timer==90?L"app event":timer==91?L"controller shortcut":L"schedule");
     if(timer==90)lastAuto=GetTickCount64();
   }
 }

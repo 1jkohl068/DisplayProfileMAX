@@ -1,6 +1,7 @@
 #pragma once
 S stepSummary(const Profile&p,int k){
- if(!uses(p,k))return k==Displays&&indexEdit==0?L"Return to previous screens":L"Not configured";
+ if(k==Displays&&p.restores(indexEdit))return L"Return to previous screens";
+ if(!uses(p,k))return L"Not configured";
  if(k==Steam)return steam[p.steam];
  if(k==Sound)return p.audioName;
  if(k==Bluetooth)return p.btName;

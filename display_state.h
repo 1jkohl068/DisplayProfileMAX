@@ -56,14 +56,14 @@ States observe(const Layout &layout) {
   }
   return result;
 }
-States remembered() {
+States remembered(S file=cachePath()) {
   States states;
   WIN32_FILE_ATTRIBUTE_DATA a{};
-  if (!GetFileAttributesExW(cachePath().c_str(),GetFileExInfoStandard,&a) ||
+  if (!GetFileAttributesExW(file.c_str(),GetFileExInfoStandard,&a) ||
       a.nFileSizeHigh || !a.nFileSizeLow || a.nFileSizeLow>256*sizeof(DisplayState) ||
       a.nFileSizeLow%sizeof(DisplayState)) return {};
   vector<DisplayState> data(a.nFileSizeLow/sizeof(DisplayState));
-  if (!readData(cachePath(),data.data(),a.nFileSizeLow)) return {};
+  if (!readData(file,data.data(),a.nFileSizeLow)) return {};
   for (auto &d:data) {
     if (!d.id[0] || d.id[127] || d.dpi<48 || d.dpi>960 ||
         !d.desktop.width || !d.desktop.height || d.desktop.width>32768 ||

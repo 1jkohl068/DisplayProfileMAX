@@ -5,18 +5,19 @@
 struct Preferences {
  bool steam=false,toggle=true,confirm=true,tray=true,puck=false,wall=false;
  S connected,disconnected,engine;
- bool stabilize=false,logging=true,dark=false;
+ bool stabilize=false,logging=true,dark=true,overrideDisplays=false,shutdownDisplays=false;
 };
 inline void putPrefs(wostream& out,const Preferences &v){
- out<<L"Safety2 "<<v.dark<<' '<<v.stabilize<<' '<<v.logging<<' '<<v.steam<<' '<<v.toggle<<' '<<v.confirm<<' '<<v.tray<<' '<<v.puck<<' '<<v.wall
+ out<<L"Safety3 "<<v.overrideDisplays<<' '<<v.shutdownDisplays<<' '<<v.dark<<' '<<v.stabilize<<' '<<v.logging<<' '<<v.steam<<' '<<v.toggle<<' '<<v.confirm<<' '<<v.tray<<' '<<v.puck<<' '<<v.wall
     <<' '<<quoted(v.connected)<<' '<<quoted(v.disconnected)<<' '<<quoted(v.engine)<<'\n';
 }
 inline bool getPrefs(wistream& in,Preferences &v){
- v.stabilize=false;v.logging=true;v.dark=false;
+ v=Preferences{};v.dark=false;
  in>>ws;
  if(in.peek()==L'S'){
    S tag;if(!(in>>tag))return false;
-   if(tag==L"Safety2"){if(!(in>>v.dark))return false;}
+   if(tag==L"Safety3"&&!(in>>v.overrideDisplays>>v.shutdownDisplays))return false;
+   if(tag==L"Safety2"||tag==L"Safety3"){if(!(in>>v.dark))return false;}
    else if(tag!=L"Safety1")return false;
    if(!(in>>v.stabilize>>v.logging))return false;
  }
@@ -28,7 +29,7 @@ inline int named(const Profiles&v,const S&name){
  return -1;
 }
 inline Profile withDefaultScreens(Profile p,int index,const vector<Screen>&before){
- if(index==0&&p.screens.empty()&&!uses(p,ModeOverride))p.screens=before;
+ if(p.restores(index)&&!before.empty()){p.screens=before;p.displayChoice=-1;}
  return p;
 }
 inline int keyboardTarget(int requested,int active,bool applied,bool toggle){

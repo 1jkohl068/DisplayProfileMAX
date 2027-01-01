@@ -102,7 +102,7 @@ void beta9(){
  assert(parseBackup(backupText(b),tmp)&&tmp.prefs.stabilize&&!tmp.prefs.logging);
  b.prefs.dark=true;assert(parseBackup(backupText(b),tmp)&&tmp.prefs.dark);
  Option bar;bar.kind=Taskbar;bar.target=L"screen";assert(sensible(bar));bar.n[0]=1;assert(sensible(bar));bar.n[0]=2;assert(!sensible(bar));
- auto legacy=s;legacy.erase(legacy.find(L"Safety2 "),S(L"Safety2 0 0 1 ").size());
+ auto legacy=s;legacy.erase(legacy.find(L"Safety3 "),S(L"Safety3 0 0 1 0 1 ").size());
  assert(parseBackup(legacy,tmp)&&!tmp.prefs.stabilize&&tmp.prefs.logging&&tmp.prefs.connected==L"TV");
  assert(!parseBackup(s+L"oops",tmp)&&!parseBackup(s.substr(0,s.size()/2),tmp));
  auto v=b.profiles;v[0].name=L"Desk";renameChains(v,L"Default",L"Desk");assert(validChains(v));
@@ -197,6 +197,11 @@ void beta92(){
   Profile p;
   vector<Screen> desk={{L"A",L"Desktop",0,0,0,1920,1080,1,60,1},
                        {L"B",L"TV",1,1920,0,1920,1080,1,60,1}};
+  assert(validHome(desk)&&!validHome({}));
+  auto duplicate=desk;duplicate[1].id=desk[0].id;assert(!validHome(duplicate));
+  duplicate=desk;duplicate[1].x=duplicate[1].y=0;assert(!validHome(duplicate));
+  Profile manual;manual.displayChoice=0;assert(withDefaultScreens(manual,0,desk).screens.empty());
+  manual.displayChoice=1;assert(withDefaultScreens(manual,1,desk).screens.size()==2);
   assert(withDefaultScreens(p,0,{}).empty());
   assert(withDefaultScreens(p,0,desk).screens.size()==2);
   assert(withDefaultScreens(p,1,desk).screens.empty());
@@ -323,12 +328,27 @@ int main() {
   found.emplace(LR"(C:\Apps\Game.exe)",L"Game");
   found.emplace(LR"(c:\apps\game.EXE)",L"Duplicate");
   assert(found.size()==1);
+  {
+  Preferences defaults;
+  assert(defaults.dark&&!defaults.overrideDisplays&&!defaults.shutdownDisplays);
+  defaults.overrideDisplays=defaults.shutdownDisplays=true;defaults.dark=false;
+  wstringstream pref;putPrefs(pref,defaults);Preferences copy;
+  assert(getPrefs(pref,copy)&&!copy.dark&&copy.overrideDisplays&&copy.shutdownDisplays);
+  wistringstream oldPrefs(L"Safety2 0 0 1 0 1 1 1 0 0 \"\" \"\" \"\"");
+  assert(getPrefs(oldPrefs,copy)&&!copy.dark&&!copy.overrideDisplays&&!copy.shutdownDisplays);
+  Profile home;assert(home.restores(0)&&!home.restores(1));
+  home.displayChoice=0;
+  assert(!parse(serialize({home})).at(0).restores(0));
+  home.displayChoice=1;
+  assert(parse(serialize({home})).at(0).restores(1));
+  home.displayChoice=3;assert(parse(serialize({home})).empty());
+  }
   testSteamAndSequences();
   testProfileCategories();
   {
     Backup old,parsed;old.profiles={Profile{}};
     auto text=backupText(old);
-    text.replace(text.find(L"Safety2 0 "),10,L"Safety1 ");
+    text.replace(text.find(L"Safety3 0 0 1 "),14,L"Safety1 ");
     auto last=text.find(L"-"+to_wstring(Taskbar)+L" DisplayProfileMAX");
     assert(last!=S::npos);
     text.erase(last,text.find(L"DisplayProfileMAX",last)-last);
@@ -582,5 +602,5 @@ int main() {
   assert(!releases::metadata(sample.substr(0, sample.size() - 2), release));
   sample.replace(sample.find(digest), 64, "invalid");
   assert(releases::metadata(sample, release) && release.digest.empty());
-  std::cout << "RC3 Steam tray policy, controller initialization, profile sequencing, category navigation, step ordering, Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
+  std::cout << "Beta 0.10.0 display policies, preferences, updater bridge, Steam tray policy, controller initialization, profile sequencing, category navigation, step ordering, Discord paths, Steam helpers, shell protection, stabilization, preferences, app grouping, close modes, automation, backup, Steam transitions, drafts, feature help, shortcuts, profile import, display, app launch and update tests passed\n";
 }

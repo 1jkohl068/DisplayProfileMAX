@@ -49,7 +49,7 @@ void notifyChange(){
 }
 void start(){
  logging=preferences().logging;
- log(L"Core 1.0.0-rc.4 started"+shellStatus());
+ log(L"Core 0.10.0 started"+shellStatus());
  if(readText(marker())==L"DisplayChange1"){
    problem(L"Previous display operation interrupted");
    DeleteFileW(marker().c_str());

@@ -161,7 +161,7 @@ void overview(){
  auto&p=profiles[selected];
  monitors=detect();
  SetDlgItemTextW(host,518,p.key?shortcut(p.key).c_str():L"");
- S caption=p.screens.empty()?selected?L"Displays unchanged":L"Return to previous displays":L"";
+ S caption=p.screens.empty()?p.restores(selected)?L"Return to previous displays":L"Displays unchanged":L"";
  for(auto&d:p.screens)if(!d.x&&!d.y)caption=d.label+L"     "+to_wstring(d.width)+L" \u00d7 "+to_wstring(d.height)+(d.den?L"     "+to_wstring(d.num/d.den)+L" Hz":S());
  SetDlgItemTextW(host,521,caption.c_str());
  rows.clear();send(522,LB_RESETCONTENT);
@@ -188,8 +188,14 @@ void drawDisplays(DRAWITEMSTRUCT&d){
      on=main=false;
      for(auto&s:p.screens)if(s.id==m.screen.id){on=true;main=!s.x&&!s.y;}
    }
-   int width=min(max(1,cell-px(12)),px(page?(main?128:98):(main?190:146))),height=min(int(r.bottom)-px(12),width*9/16);
-   int x=left+i*cell+(cell-width)/2,y=(r.bottom-height)/2;
+   S model=m.screen.label;
+   auto split=model.find(L"   ");
+   if(split!=S::npos)model=m.active?model.substr(split+3):model.substr(0,split);
+   if(model.empty())model=L"Display "+to_wstring(i+1);
+   RECT name{left+i*cell+2,r.bottom-px(24),left+(i+1)*cell-2,r.bottom-px(2)};
+   visuals::text(dc,model,name,ink,4,DT_CENTER);
+   int width=min(max(1,cell-px(12)),px(page?(main?128:98):(main?190:146))),height=min(int(r.bottom)-px(30),width*9/16);
+   int x=left+i*cell+(cell-width)/2,y=(r.bottom-px(22)-height)/2;
    RECT box{x,y,x+width,y+height};
    auto inactive=appearance::dark?RGB(47,51,55):RGB(237,242,243);
    visuals::rounded(dc,box,main?RGB(29,72,71):on?paper:inactive,6,main?visuals::accent():muted,!on);
@@ -340,9 +346,11 @@ void settingsPage(){
    if(!portable)check(17,L"Start at sign-in",startup(),288);
    check(541,L"Press the active profile shortcut to return to Default",v.toggle,329);
    check(542,L"Show profiles in the tray menu",v.tray,370);
-   label(L"Display safety",316,430,500,28,2);
-   check(543,L"Confirm display changes before keeping them",v.confirm,462);
-   check(544,L"Wait for displays to stabilize before continuing",v.stabilize,505);break;
+   label(L"Display safety",316,412,500,28,2);
+   check(543,L"Confirm display changes before keeping them",v.confirm,438);
+   check(544,L"Wait for displays to stabilize before continuing",v.stabilize,475);
+   check(640,L"App override  -  reapply the active layout after manual changes",v.overrideDisplays,512);
+   check(641,L"Restore default displays on shutdown (Experimental)",v.shutdownDisplays,549);break;
  case 3:guidedSteps(v.wall);break;
  case 4:{
    check(545,L"Close Steam Big Picture when switching to Leave unchanged",v.steam,170);
@@ -376,7 +384,7 @@ void settingsPage(){
  case 7:
    check(548,L"Keep a local diagnostic log",v.logging,175);
    label(L"Includes memory, Windows build, hardware counts, graphics vendor and switch timing. Nothing is uploaded automatically.",316,230,635,72);
-   button(549,L"View local log",316,317,193);button(85,L"About",527,317,172);
+   button(549,L"Show log in Explorer",316,317,238);button(85,L"About",570,317,172);
    button(600,L"Report bugs/request features",316,386,307);break;
  }
  label(L"Changes are saved immediately.",316,590,625,29,0,71);

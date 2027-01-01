@@ -12,7 +12,8 @@ S previewImport(Profile &p) {
       s += S(!d.x && !d.y ? L"Primary display    " : L"Enable display    ") +
            d.label + L"\r\n";
     s += L"All other displays will turn off.\r\n\r\n";
-  } else s += L"Displays unchanged\r\n";
+  } else if(p.restores(1))s+=L"Restore previous displays on this PC.\r\n";
+  else s += L"Displays unchanged\r\n";
   if (!p.bt.empty())
     s += L"Connect Bluetooth    " + (p.btName.empty()?p.bt:p.btName) + L"\r\n";
   if (!p.audio.empty())

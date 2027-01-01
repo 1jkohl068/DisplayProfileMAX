@@ -17,7 +17,7 @@ void displaysChanged(){
  if(prior.empty())return;
  for(int i=0;i<int(profiles.size());i++)for(auto&o:profiles[i].options)
    if(o.kind==DisplayEvent&&prior.count(o.target)!=now.count(o.target)&&now.count(o.target)==size_t(!o.n[0])){
-     activate(i);return;
+     activate(i,L"display detection");return;
    }
 }
 void state(HANDLE h,bool on){
@@ -89,7 +89,7 @@ void edge(){
  KillTimer(host,99);
  if(!enabled||!puck.commit(!online.empty()))return;
  auto v=preferences();
- if(v.puck)activate(named(profiles,puck.connected?v.connected:v.disconnected));
+ if(v.puck)activate(named(profiles,puck.connected?v.connected:v.disconnected),L"Steam Controller");
 }
 }
 void configureAll(){automatic::configure();devices::configure();}
@@ -105,6 +105,6 @@ bool restoreBackup(){
     if(!persist(old))notify(L"Rollback incomplete. Check options and shortcuts.");
     return false;
  })!=1)return false;
- forgetSwitch();profiles=b.profiles;active=0;previous=-1;restored=false;lastSteam=0;last.clear();
+ displayMemory::release();forgetSwitch();profiles=b.profiles;active=0;previous=-1;restored=false;lastSteam=0;last.clear();
  appearance::dark=b.prefs.dark;safety::logging=b.prefs.logging;configureAll();return true;
 }

@@ -1,4 +1,12 @@
-# RC3 Windows test checklist
+# Beta 0.10.0 Windows test checklist
+
+1. Back up your settings. With three displays active, switch to one, exit the tray, restart and apply Default. Check the same primary, positions, rotation, scaling and refresh rates. Repeat after reboot, after an intermediate profile and with startup enabled. Try Leave unchanged and a fixed Default selection separately.
+2. Disconnect a saved screen, try restoring and inspect the retry count and warning. Reconnect it and try again. Check a missing restore point, undo, a cancelled preview and Extend all displays.
+3. Change Windows display settings manually with App override off, then repeat with it on. Test the emergency shortcut and Extend all displays while enabled. Ensure the other profile actions never repeat.
+4. On a test machine, enable experimental shutdown restoration and restart. Check that no applications launch at shutdown. Test sign-in recovery with a temporarily disconnected screen.
+5. Verify the first launch is dark and a saved light theme survives restart. Change all three display behaviors and check monitor names and contrast. Scroll down the feature sidebar, select several entries and verify search and scroll position. Show log in Explorer should select diagnostics.log without opening it.
+6. Test an RC3 installation through RC4 to the beta. Check again from the beta and confirm RC4 is never offered again.
+
 
 Exit the tray app and extract the portable ZIP in a fresh writable directory. Launch DisplayProfileMAX.exe. Test profiles can change real Windows settings.
 
@@ -17,7 +25,7 @@ Exit the tray app and extract the portable ZIP in a fresh writable directory. La
 3. Open Add action → Apps & windows → Taskbar visibility. First hide only a secondary taskbar. Set the other display to Show. Verify both after applying, undoing, resetting, switching primary displays and exiting the tray. Leave unchanged removes only that display's instruction. Windows must already provide each taskbar. Mirrored or unavailable screens may be skipped. Explorer can recreate a taskbar and override visibility. Hiding does not change auto-hide or reclaim desktop work area.
 4. Export a profile with punctuation in its name and save a full backup. Check suggested filenames, overwrite warnings and cancellation. Restore an old backup and compare its shortcuts, rules and feature order. Older versions may not read newly saved data.
 5. Enable Wallpaper Engine under Settings → Integrations. Try an empty library, missing previews, search, paging, changing displays and cancelling edits. Selecting a thumbnail should never send a command to Wallpaper Engine. Choose Use wallpaper, save, then apply explicitly to test the integration.
-6. Under Settings → Help & diagnostics, view the local log before and after a switch. Check the memory readings for the editor and tray. Disable logging, switch profiles and verify that new events stop. Inspect logs before sharing, particularly logs retained from earlier builds. Do not send your Data folder or backups as diagnostic logs.
+6. Under Settings → Help & diagnostics, choose Show log in Explorer and inspect the selected file before and after a switch. Check the memory readings for the editor and tray. Disable logging, switch profiles and verify that new events stop. Inspect logs before sharing, particularly logs retained from earlier builds. Do not send your Data folder or backups as diagnostic logs.
 
 7. On both creation and editing screens, open a category on the right, select a setting, and change categories. Search for a setting inside a collapsed category. Clear the search and verify the draft survives. Try the arrow keys, Enter and Space.
 8. In Settings, change the Steam Controller assignments, then disable and re-enable detection. Browse to a Wallpaper Engine executable and return to automatic detection. Verify the old Options window never opens.

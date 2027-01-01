@@ -2,10 +2,10 @@
 #include <memory>
 // Borrow the existing capture and recovery routines for one switch. Keep
 // session baselines independent and merge only the record of touched settings.
-vector<Screen> homeScreens;
+
 struct Snapshot {
  bars::State taskbars;
- vector<Screen> home;
+ States home;
  Layout layout;
  States modes;
  bool started=false,display=false,wasApplied=false,wasRestored=false;
@@ -149,13 +149,20 @@ bool passes(const Option&o){
  SYSTEM_POWER_STATUS power{};
  return GetSystemPowerStatus(&power)&&power.ACLineStatus==(n==4?1:0);
 }
+bool startupSwitch=false;
 bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes,int&destination){
  // Track only profiles actually entered, including nested/conditional actions.
  // Publish the final selection once, after the whole switch succeeds.
  destination=i;
- // The empty Default only reverses layouts changed by this tray session.
+
  safety::log(L"Profile index="+to_wstring(i)+safety::shellStatus());
- auto p=withDefaultScreens(profiles[i],i,homeScreens);
+ bool restoring=profiles[i].restores(i);
+ auto p=withDefaultScreens(profiles[i],i,displayMemory::screens(displayMemory::saved));
+ if(restoring&&p.screens.empty()){
+   safety::log(L"No display restoration point available");
+   if(displayMemory::damaged||!startupSwitch||profiles[i].displayChoice==1||exists(displayMemory::pending())||detect().size()>current().paths.size())
+     warn(L"No previous display layout is saved. Use Extend all displays in the tray or select displays in Default.");
+ }
  bool handledSteam=false;
  auto steamStep=[&](){
    int action=steamAction(lastSteam,p.steam,prefs.steam);
@@ -174,15 +181,27 @@ bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes,int&de
    Profile one;
    switch(a.kind){
     case Displays:{
-      if(!displays(p)){safety::log(L"Display step stopped the switch");return false;}
-      if(i==0)homeScreens.clear();
-      else if(homeScreens.empty()){
-        for(auto&[id,d]:before.modes){
-          auto pos=d.desktop.position;
-          homeScreens.push_back({id,L"",int(d.source),pos.x,pos.y,int(d.desktop.width),
-            int(d.desktop.height),int(d.rotation),d.rate.Numerator,d.rate.Denominator});
+      // Persist before touching Windows. A chained action must never replace the first baseline.
+      bool capture=!restoring&&i!=0&&displayMemory::saved.empty();
+      if(capture){
+        if(!before.display){
+          for(int retry=1;retry<=2&&(before.modes.empty()||before.modes.size()!=before.layout.paths.size());retry++){
+            safety::log(L"Display preflight incomplete, rediscovering before capture attempt="+to_wstring(retry+1));
+            Sleep(350*retry);
+            before.layout=current();before.modes=observe(before.layout);
+          }
         }
+        // A chain that has just restored Default starts a new trip away from it.
+        auto baseline=before.display?observe(current()):before.modes;
+        if(!displayMemory::capture(baseline))return false;
       }
+      if(!displays(p,restoring)){
+        safety::log(L"Display step stopped the switch");
+        if(capture&&!before.display&&matches(before.layout,current()))displayMemory::consumed();
+        return false;
+      }
+      if(i==0||restoring)displayMemory::consumed();
+      displayMemory::arm();
       before.display=true;break;
     }
     case Bluetooth:changedBluetooth.insert(p.bt);if(!connectDevice(p.bt))warn(L"Could not reconnect "+p.btName);break;
@@ -198,6 +217,7 @@ bool runProfile(int i,const Preferences&prefs,Snapshot&before,int&minutes,int&de
     case Chain:{
       if(!p.steam&&!handledSteam){steamStep();handledSteam=true;}
       int j=named(profiles,p.options[a.index].target);
+      safety::log(L"Profile trigger=chain");
       if(j<0||!runProfile(j,prefs,before,minutes,destination))return false;
       break;
     }
@@ -222,6 +242,7 @@ void finishSwitch(){
 }
 void undoSwitch(){
  if(busy)return;
+ displayMemory::release();
  if(!undo){notify(L"No switch to undo this session.");return;}
  busy=true;warning.clear();
  safety::log(L"Undo started"+safety::shellStatus());
@@ -229,7 +250,7 @@ void undoSwitch(){
  snap->exchange();
  if(snap->display){
    swap(initial,snap->layout);swap(initialModes,snap->modes);
-   if(!restoreStartup())warn(last);else homeScreens=snap->home;
+   if(!restoreStartup())warn(last);else if(!displayMemory::store(snap->home))warn(L"Could not restore display history.");
    swap(initial,snap->layout);swap(initialModes,snap->modes);
  }
  restoreFunctions();snap->exchange();
@@ -242,11 +263,13 @@ void undoSwitch(){
  last=warning;notify(last);
  if(auto w=editorWindow())PostMessageW(w,restoredMsg,last.empty(),active);
 }
-void activate(int i){
+void activate(int i,const wchar_t* trigger=L"editor"){
  if(busy||i<0||i>=int(profiles.size())||!validChains(profiles))return;
  busy=true;warning.clear();
  auto before=make_unique<Snapshot>();
- before->home=homeScreens;before->layout=current();before->modes=observe(before->layout);
+ safety::log(S(L"Profile trigger=")+trigger);
+ KillTimer(host,81);
+ before->home=displayMemory::saved;before->layout=current();before->modes=observe(before->layout);
  before->name=profiles[active].name;before->wasApplied=applied;before->wasRestored=restored;before->steam=lastSteam;
  Snapshot baseline;baseline.exchange();
  captureFunctions(false);
@@ -254,7 +277,10 @@ void activate(int i){
  auto prefs=preferences();safety::logging=prefs.logging;
  auto startTick=GetTickCount64();
  int destination=i;
+ startupSwitch=wcscmp(trigger,L"sign-in")==0;
  bool ok=runProfile(i,prefs,*before,minutes,destination);
+ startupSwitch=false;
+ if(ok&&!before->display)displayMemory::release();
  if(safety::logging){safety::log(L"Switch elapsedMs="+to_wstring(GetTickCount64()-startTick));safety::sample();}
  safety::log(L"Switch completed="+to_wstring(ok)+L" warning="+to_wstring(!warning.empty())+safety::shellStatus());
  before->exchange();baseline.exchange();before->mergeChanges();

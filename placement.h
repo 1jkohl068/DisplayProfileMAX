@@ -3,6 +3,16 @@
 #include <map>
 #include <functional>
 
+inline bool validHome(const vector<Screen>& screens){
+ if(screens.empty()||screens.size()>16)return false;
+ set<S> ids;
+ int primary=0;
+ for(auto& d:screens){
+   if(d.id.empty()||!ids.insert(d.id).second||d.width<=0||d.height<=0||!d.den||d.source<0||d.source>65535)return false;
+   if(!d.x&&!d.y)++primary;
+ }
+ return primary==1;
+}
 // Assign distinct adapter sources even if an inactive target lists a source
 // that is currently driving a different screen.
 using Source = pair<unsigned long long, unsigned>;

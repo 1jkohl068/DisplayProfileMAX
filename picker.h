@@ -1,6 +1,6 @@
 vector<Monitor> monitors;
 vector<S> primaryIds;
-bool configuring() { return send(32, BM_GETCHECK) == BST_CHECKED; }
+bool configuring() { return send(32, CB_GETCURSEL) == 2; }
 S primaryId() {
   int i = send(34, CB_GETCURSEL);
   return i >= 0 && i < (int)primaryIds.size() ? primaryIds[i] : L"";
@@ -34,12 +34,17 @@ void updatePrimary(S wanted) {
     }
   if (!primaryIds.empty())
     send(34, CB_SETCURSEL, selected);
-  EnableWindow(list, configuring());
+  // A disabled system list paints a light background even in dark mode.
+  for(int id:{33,34,75,77})ShowWindow(GetDlgItem(host,id),configuring()?SW_SHOW:SW_HIDE);
+  ShowWindow(GetDlgItem(host,79),configuring()?SW_HIDE:SW_SHOW);
+  SetDlgItemTextW(host,79,send(32,CB_GETCURSEL)==1?
+    L"Return to the displays and primary monitor saved before profile switching, even after restarting Windows.":
+    L"Keep the current Windows display layout. This profile will not select monitors.");
   EnableWindow(GetDlgItem(parentFor(34),34), configuring() && !primaryIds.empty());
   syncDisplayRoles();
   SetDlgItemTextW(
       parentFor(76),76,
-      !configuring() ? indexEdit==0?L"Return to the screens in use before profile switching.":L"This profile leaves displays unchanged."
+      !configuring() ? L""
       : primaryIds.empty()
           ? L"Enable at least one display to continue."
           : L"Pick a primary above or select a row and click Make primary. Unchecked displays turn off.");
@@ -70,8 +75,11 @@ void showDisplays(bool refresh = false) {
   bool previous = building;
   building = true;
   if (!refresh) {
-    control(32, L"BUTTON", L"Choose displays for this profile", 36, 104, 440,
-            34, WS_TABSTOP | BS_AUTOCHECKBOX);
+    control(32,L"COMBOBOX",L"",36,102,498,180,CBS_DROPDOWNLIST|WS_TABSTOP|WS_VSCROLL);
+    for(auto name:{L"Leave unchanged",L"Restore previous displays",L"Use selected displays"})
+      send(32,CB_ADDSTRING,0,(LPARAM)name);
+    send(32,CB_SETCURSEL,edit?2:draft.restores(indexEdit)?1:0);
+    label(L"",36,160,628,110,0,79);
     button(39, L"Refresh", 562, 102, 115);
     auto list = control(33, WC_LISTVIEW, L"", 36, 151, 640, 150,
                         LVS_REPORT | LVS_SINGLESEL | WS_TABSTOP | WS_BORDER |
@@ -87,13 +95,13 @@ void showDisplays(bool refresh = false) {
       ListView_InsertColumn(list, col, &c);
       ++col;
     }
-    label(L"Primary display", 36, 323, 160, 30, 2);
+    label(L"Primary display", 36, 323, 160, 30, 2,75);
     control(34, L"COMBOBOX", L"", 191, 320, 322, 230,
             CBS_DROPDOWNLIST | WS_TABSTOP | WS_VSCROLL);
     button(77, L"Make primary", 526, 315, 150);
     label(L"", 36, 373, 635, 48, 0, 76);
   }
-  send(32, BM_SETCHECK, edit ? BST_CHECKED : BST_UNCHECKED);
+
   auto list = GetDlgItem(parentFor(33),33);
   ListView_DeleteAllItems(list);
   for (int i = 0; i < (int)monitors.size(); ++i) {
@@ -124,6 +132,9 @@ void showDisplays(bool refresh = false) {
 }
 bool collectDisplays(bool forward) {
   if (!configuring()) {
+    int choice=send(32,CB_GETCURSEL)==1?1:0;
+    if(draft.displayChoice>=0||!draft.screens.empty()||choice!=(indexEdit==0?1:0))
+      draft.displayChoice=choice;
     draft.screens.clear();
     return true;
   }
@@ -140,8 +151,7 @@ bool collectDisplays(bool forward) {
     }
   if (!arrange(chosen, primaryId())) {
     if (forward)
-      info(L"Enable between 1 and 16 displays and pick a primary, or uncheck "
-           L"Choose displays.",
+      info(L"Enable between 1 and 16 displays and pick a primary, or choose Leave unchanged.",
            host);
     return false;
   }
@@ -149,6 +159,6 @@ bool collectDisplays(bool forward) {
   // imported profile are never used to position the local displays.
   for(size_t i=1;i<chosen.size();++i)
     if(!chosen[i].x&&!chosen[i].y)chosen[i].x=1;
-  draft.screens = chosen;
+  draft.displayChoice=-1;draft.screens = chosen;
   return true;
 }

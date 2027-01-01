@@ -82,7 +82,7 @@ jobs:
           gh attestation verify dist/SHA256SUMS --repo "$GITHUB_REPOSITORY" \
             --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/release.yml" --source-digest "$GITHUB_SHA"
       - name: Publish once, with checksums
-        if: github.ref_type == 'tag' || inputs.publish || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == 'a59edcdde2a73d37baee8e2662131191c907a49c')
+        if: github.ref_type == 'tag' || inputs.publish || (github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '8860f6757ae08c35840bc51fe9605388893d9596')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -91,7 +91,7 @@ jobs:
           title="DisplayProfile MAX $version"
           flags=()
           if [[ "$GITHUB_REF_TYPE" == branch && "$GITHUB_EVENT_NAME" == push ]]; then
-            test "$tag" = "v1.0.0-rc.4"
+            test "$tag" = "v0.10.0-beta"
           fi
           if [[ $tag == *-rc.* ]]; then
             title="DisplayProfile MAX ${version%-rc.*} Release Candidate ${version##*.}"
@@ -114,6 +114,34 @@ jobs:
           done
           gh release create "$tag" dist/DisplayProfileMAXSetup.exe dist/*.zip dist/SHA256SUMS \
             --target "$GITHUB_SHA" "${flags[@]}" --title "$title" --notes-file "RELEASE-$version.md"
+      - name: Mark superseded release candidates and verify downloads
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.event.before == '8860f6757ae08c35840bc51fe9605388893d9596'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=v0.10.0-beta
+          link="https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > "$RUNNER_TEMP/beta.json"
+          jq -e '.prerelease and (.assets | length == 5)' "$RUNNER_TEMP/beta.json"
+          for f in dist/DisplayProfileMAXSetup.exe dist/*.zip dist/SHA256SUMS; do
+            jq -e --arg name "$(basename "$f")" --arg sha "sha256:$(sha256sum "$f" | cut -d" " -f1)" '.assets[] | select(.name==$name and .digest==$sha) | .name' "$RUNNER_TEMP/beta.json"
+          done
+          echo "$link"
+          for n in 1 2 3 4; do
+            old="v1.0.0-rc.$n"
+            title="[OUTDATED] DisplayProfile MAX 1.0.0 RC$n"
+            if [[ $n == 4 ]]; then title="[UPDATE BRIDGE ONLY] DisplayProfile MAX RC4"; fi
+            gh release view "$old" --json body --jq .body > "$RUNNER_TEMP/original.md"
+            {
+              echo '> [!WARNING]'
+              echo "> This build is superseded. [Download Beta 0.10.0]($link) or see the [project homepage](https://github.com/$GITHUB_REPOSITORY) for newer builds."
+              echo
+              cat "$RUNNER_TEMP/original.md"
+            } > "$RUNNER_TEMP/notice.md"
+            gh release edit "$old" --title "$title" --notes-file "$RUNNER_TEMP/notice.md"
+            gh release view "$old" --json name,body | jq -e --arg title "$title" --arg link "$link" 'select(.name==$title and (.body|contains($link))) | .name'
+          done
   # One-time checksum addition for the pre-workflow release. No binary replacement.
   existing-checksums:
     if: github.repository == '1jkohl068/DisplayProfileMAX' && github.ref == 'refs/heads/main' && github.event.before == '7a714e41e86b943c9c48e27bd451873e36696712'

@@ -71,8 +71,8 @@ S layout(const Profile &p) {
 }
 S summary(const Profile &p, bool full = false) {
   S s = shortcut(p.key) + L"\r\n\r\n";
-  if(!profiles.empty()&& &p==&profiles.front()&&p.screens.empty()&&!uses(p,ModeOverride))s+=L"Return to the original screens after a profile changes them.\r\n";
-  if (p.empty()&&(profiles.empty()|| &p!=&profiles.front()))
+  if(p.restores(&p==&draft?indexEdit:(!profiles.empty()&& &p==&profiles.front()?0:1)))s+=L"Return to the original screens after a profile changes them.\r\n";
+  if (p.empty()&&!p.restores(&p==&draft?indexEdit:1)&&(profiles.empty()|| &p!=&profiles.front()))
     return s + L"No system changes.\r\n\r\nSwitching here leaves your current "
                L"settings in place.";
   if (!p.screens.empty()) {
@@ -128,6 +128,9 @@ void syncAppControls(){
 }
 void render() {
   KillTimer(host,95);
+  bool preserveRail=rightRail()&&GetDlgItem(host,510);
+  int railTop=preserveRail?int(send(510,LB_GETTOPINDEX)):0;
+  S railQuery=preserveRail?textOf(511):S();
   building = true;
   SendMessageW(host, WM_SETREDRAW, FALSE, 0);
   shiftX=shiftY=0;
@@ -161,6 +164,12 @@ void render() {
     SetDlgItemTextW(host,97,hint.c_str());
   }else{
     editorFrame();
+    if(preserveRail){
+      if(!railQuery.empty()){
+        SetDlgItemTextW(host,511,railQuery.c_str());populate(510,railQuery);
+      }
+      send(510,LB_SETTOPINDEX,max(0,railTop));
+    }
     if (page == 1) {
       label(L"Profile name", 36, 124, 450, 26, 2);
       first = control(30, L"EDIT", draft.name, 36, 154, 640, 34,
@@ -313,8 +322,7 @@ bool hasEdits(){
    collectDevices();swap(now,draft);
  }
  if(page==Displays){
-   if(configuring()&&!collectDisplays(false))return true;
-   if(!configuring())draft.screens.clear();
+   if(!collectDisplays(false))return true;
    swap(now,draft);
  }
  return !sameDraft(now,original);
@@ -439,7 +447,9 @@ void command(int id, int code) {
     if(rows[row]<0)return;
     id=300+rows[row];
     auto old=find(rows.begin(),rows.end(),page);
+    int top=send(510,LB_GETTOPINDEX);
     send(510,LB_SETCURSEL,old==rows.end()?-1:int(old-rows.begin()));
+    send(510,LB_SETTOPINDEX,top);
   }
   bool add=id==512;category=-1;
   int target=0;
@@ -454,10 +464,20 @@ void command(int id, int code) {
       *values[id-540]=checked(id);
       savePreference(v);return;
     }
+    if((id==640||id==641)&&code==BN_CLICKED){
+      auto v=preferences();
+      (id==640?v.overrideDisplays:v.shutdownDisplays)=checked(id);
+      savePreference(v);return;
+    }
     if(id==549){
       SendMessageW(trayWindow(),sampleMsg,0,0);
       if(!exists(logPath()))info(L"Enable logging to create a diagnostic log.",host);
-      else launchApp(logPath());
+      else {
+        auto file=ILCreateFromPathW(logPath().c_str());
+        HRESULT result=file?SHOpenFolderAndSelectItems(file,0,nullptr,0):E_FAIL;
+        if(file)ILFree(file);
+        if(FAILED(result)&&!launchApp(dir))info(L"Could not open the diagnostic folder.",host);
+      }
       return;
     }
     if(section==1){
@@ -478,7 +498,7 @@ void command(int id, int code) {
     if(add)id=14;
     if(id==86){PostMessageW(host,WM_CLOSE,0,0);return;}
     if(updater::running&&id!=12)return;
-    if(id==85){info(L"DisplayProfile MAX 1.0.0 RC4\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
+    if(id==85){info(L"DisplayProfile MAX Beta 0.10.0\nCopyright (C) 2026 1jkohl068\nGNU GPL version 3. No warranty.\nhttps://github.com/1jkohl068/DisplayProfileMAX",host);return;}
     if(id==87){deckLink();return;}
     if (id == 19) {
       updater::start();
@@ -559,7 +579,7 @@ void command(int id, int code) {
   }
   if (page == 2 && id == 77) makePrimary();
   if (page == 2 && id == 34 && code == CBN_SELCHANGE) syncDisplayRoles();
-  if (page == 2 && id == 32)
+  if (page == 2 && id == 32 && code==CBN_SELCHANGE)
     updatePrimary(primaryId());
   if (page == 2 && id == 39)
     showDisplays(true);
@@ -1025,7 +1045,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   RECT r{0, 0, px(1060), px(696)};
   AdjustWindowRect(&r, style, FALSE);
   int width = r.right - r.left, height = r.bottom - r.top;
-  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX 1.0.0 RC4 - Portable":L"DisplayProfile MAX 1.0.0 RC4", style,
+  host = CreateWindowW(wc.lpszClassName, portable?L"DisplayProfile MAX Beta 0.10.0 - Portable":L"DisplayProfile MAX Beta 0.10.0", style,
                        (work.left + work.right - width) / 2,
                        (work.top + work.bottom - height) / 2, width, height,
                        nullptr, nullptr, h, nullptr);
@@ -1042,8 +1062,6 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR, int) {
   }
   SetForegroundWindow(host);
   queueImport(incoming);
-  if(afterSetup && incoming.empty() && ask(host,L"RC4 is an update bridge. Beta 0.10.0 and later replace the earlier release candidates. Check for the new beta now?"))
-    updater::start();
   MSG msg;
   while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
 

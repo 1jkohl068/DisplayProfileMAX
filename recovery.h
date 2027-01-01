@@ -69,6 +69,8 @@ bool restoreStartup() {
 }
 void undoSwitch();
 void factoryReset() {
+  displayMemory::release();
+  safety::log(L"Reset all functions requested");
   if(busy){
     resetPending=true;
     if(confirm)EndDialog(confirm,0);

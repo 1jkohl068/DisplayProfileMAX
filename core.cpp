@@ -241,7 +241,10 @@ bool connectDevice(const S &id,bool disconnect=false) {
     }
   return false;
 }
+#include "display_memory.h"
 void recover() {
+  displayMemory::release();
+  safety::log(L"Display trigger=emergency extend");
   LONG rc=SetDisplayConfig(0,nullptr,0,nullptr,SDC_APPLY|SDC_TOPOLOGY_EXTEND);
   safety::log(L"Extend all result="+to_wstring(rc)+safety::shellStatus());
   if(rc)safety::problem(L"Extend displays failed");
@@ -257,22 +260,34 @@ bool verified(const Layout &target, const States &states) {
 #include "mode_actions.h"
 #include "extra_actions.h"
 #include "recovery.h"
-bool displays(const Profile &p) {
+bool displays(const Profile &p,bool restoring=false,int attempt=0) {
+  auto retry=[&](S reason,S message){
+    safety::log(L"Display preflight failed: "+reason+L" attempt="+to_wstring(attempt+1));
+    if(attempt<2&&!resetPending){
+      Sleep(350*(attempt+1));
+      return displays(p,restoring,attempt+1);
+    }
+    warn(message);return false;
+  };
   if (p.screens.empty()&&!uses(p,ModeOverride)) return true;
   if (initialModes.empty()) {
+    safety::log(L"Display preflight failed: invalid startup capture");
     warn(L"Display switching unavailable because startup capture failed. Restart DisplayProfile MAX.");
     return false;
   }
   auto before = current();
   auto live = observe(before), states = remembered();
-  if (!remember(states,live)) {
-    warn(L"Could not read or save the current display settings. No change made.");
-    return false;
-  }
+  auto detected=detect();
+  safety::log(L"Display preflight active="+to_wstring(before.paths.size())+L" detected="+to_wstring(detected.size())+
+     L" requested="+to_wstring(p.screens.empty()?before.paths.size():p.screens.size())+L" attempt="+to_wstring(attempt+1));
+  if(live.empty()||live.size()!=before.paths.size())
+    return retry(L"incomplete live modes",L"Windows did not return complete display settings.");
+  if(!remember(states,live))
+    return retry(L"mode cache write or position merge failed",L"Could not save display settings. Check the data folder.");
+  if(restoring)states=displayMemory::saved;
   for (auto &d:p.screens) {
     if (!states.count(d.id)) {
-      warn(L"Enable " + d.label + L" in Windows once while DisplayProfile MAX is running so it can remember the display settings.");
-      return false;
+      return retry(L"missing local monitor mode",L"Enable " + d.label + L" in Windows once so its settings can be remembered.");
     }
   }
   auto screens=p.screens;
@@ -284,6 +299,7 @@ bool displays(const Profile &p) {
   set<S> changed;
   for(auto&o:p.options)if(o.kind==ModeOverride){
     if(!states.count(o.target)||none_of(screens.begin(),screens.end(),[&](auto&d){return d.id==o.target;})){
+      safety::log(L"Display preflight failed: mode targets an inactive display");
       warn(L"The selected mode requires an enabled monitor. No layout change made.");return false;
     }
     auto &d=states.at(o.target);
@@ -294,8 +310,11 @@ bool displays(const Profile &p) {
   }
   auto target = desired(screens,states,changed);
   if (target.paths.empty()) {
-    warn(L"Display unavailable. Check cables or edit the profile displays.");
-    return false;
+    bool missing=any_of(screens.begin(),screens.end(),[&](auto&s){
+      return none_of(detected.begin(),detected.end(),[&](auto&m){return m.screen.id==s.id;});
+    });
+    return retry(missing?L"requested monitor unavailable":L"no compatible display routing or primary",
+                 L"Display unavailable after rediscovery. Check cables or select another display.");
   }
   if (matches(target,before)&&preserved(states,live)){
     safety::log(L"Layout unchanged");return true;
@@ -306,7 +325,7 @@ bool displays(const Profile &p) {
     warn(L"Windows could not preserve the display modes for this combination.");
     return false;
   }
-  bool ok = (changed.empty()||matchScale(target,states))&&verifyCustom(target,states,changed);
+  bool ok = ((!restoring&&changed.empty())||matchScale(target,states))&&verifyCustom(target,states,changed);
   int choice=!ok?0:preferences().confirm?int(DialogBoxW(app,MAKEINTRESOURCEW(13),nullptr,keep)):1;
   bool keepLayout=choice>0;
   confirm = nullptr;
@@ -318,7 +337,7 @@ bool displays(const Profile &p) {
   }
   if(!ok||keepLayout)safety::problem(L"Display verification or save failed");
   else safety::log(L"Layout confirmation cancelled or timed out");
-  if (safety::submit(before) || (!changed.empty()&&!matchScale(before,live)) || !verifyCustom(before,live,{},change.stable)) {
+  if (safety::submit(before) || ((restoring||!changed.empty())&&!matchScale(before,live)) || !verifyCustom(before,live,{},change.stable)) {
     safety::problem(L"Rollback verification failed");
     warn(L"Could not verify the original layout. Check Windows Display settings. Use Extend all displays in the tray.");
   }
@@ -326,6 +345,7 @@ bool displays(const Profile &p) {
                         : L"Display settings changed unexpectedly. Requested the previous layout and skipped other actions.");
   return false;
 }
+#include "display_events.h"
 #include "switch.h"
 #include "automations.h"
 #include "devices.h"
@@ -342,12 +362,17 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     trayIcon();
     return 0;
   }
-  if(m==WM_ENDSESSION&&a)DeleteFileW(safety::marker().c_str());
+  if(m==WM_QUERYENDSESSION)return TRUE;
+  if(m==WM_ENDSESSION&&a){
+    DeleteFileW(safety::marker().c_str());
+    if(!(b&(ENDSESSION_LOGOFF|ENDSESSION_CLOSEAPP|ENDSESSION_CRITICAL)))displayMemory::shutdown();
+    return 0;
+  }
   if(m==WM_TIMER&&a==safety::watchID){safety::poll();return 0;}
   if(m==WM_TIMER&&a==safety::noticeID){safety::notifyChange();return 0;}
   if(m==undoMsg){if(busy||!undo)return 0;undoSwitch();return 1;}
   if(m==sampleMsg){safety::sample();return 0;}
-  if(m==optionsChanged){appearance::dark=preferences().dark;safety::logging=preferences().logging;safety::specs();devices::configure();return 0;}
+  if(m==optionsChanged){if(!preferences().shutdownDisplays)DeleteFileW(displayMemory::pending().c_str());appearance::dark=preferences().dark;safety::logging=preferences().logging;safety::specs();devices::configure();return 0;}
   if(m==backupMsg)return restoreBackup();
   if(m==WM_INPUT)devices::input((HRAWINPUT)b);
   if(m==WM_INPUT_DEVICE_CHANGE&&devices::enabled){
@@ -364,7 +389,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if(m==WM_TIMER&&a==99){devices::edge();return 0;}
   if(m==WM_TIMER&&a>=90&&a<=92){automatic::tick(int(a));return 0;}
   if(m==deckMsg){
-    if(a<profiles.size()&&uses(profiles[a],Deck))activate(int(a));
+    if(a<profiles.size()&&uses(profiles[a],Deck))activate(int(a),L"Stream Deck");
     return 0;
   }
   if (m==WM_DISPLAYCHANGE && !busy) {
@@ -374,8 +399,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
   if (m==WM_TIMER && a==81) {
     KillTimer(w,81);
     if (!busy) {
-      auto states=remembered();
-      remember(states,observe(current()));
+      displayMemory::changed();
     }
     return 0;
   }
@@ -406,6 +430,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
       int j=named(profiles,undo->name);if(j>=0)undo->name=next[j].name;
     }
     if(!savePrefs(pref))notify(L"Check Steam Controller assignments.");
+    if(named(next,old)<0)displayMemory::release();
     if(count!=next.size()&&named(next,old)<0)applied=false;
     profiles = next;
     configureAll();
@@ -432,14 +457,15 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
     if(entry==registered.end())return 0;
     int id=entry->second;
     if(id==undoAction)undoSwitch();
-    else if(id==cycleAction)activate(automatic::nextCycle());
+    else if(id==cycleAction)activate(automatic::nextCycle(),L"cycle shortcut");
     else if(id==resetAction)factoryReset();
     else if(id==extendAction) {
+      displayMemory::release();
       if(confirm)EndDialog(confirm,0);
       else if(!busy)recover();
     } else if(id==returnAction) {
-      if(previous>=0)activate(previous);
-    } else activate(keyboardTarget(id-1,active,applied,preferences().toggle));
+      if(previous>=0)activate(previous,L"return shortcut");
+    } else activate(keyboardTarget(id-1,active,applied,preferences().toggle),L"keyboard shortcut");
     return 0;
   }
   if (m == WM_APP + 1) {
@@ -469,7 +495,7 @@ LRESULT CALLBACK proc(HWND w, UINT m, WPARAM a, LPARAM b) {
       int result = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON, pt.x,
                                   pt.y, 0, w, nullptr);
       DestroyMenu(menu);
-      if(result>=100)activate(result-100);
+      if(result>=100)activate(result-100,L"tray");
       if (result == 1)
         openUI();
       if (result == 2)
@@ -530,6 +556,7 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR cmd, int) {
   bool savedSnapshot=captureStartup();
   captureFunctions();
   profiles = readProfiles();
+  displayMemory::loadHome();
   auto states=remembered();
   remember(states,observe(current()));
   trayIcon();
@@ -541,9 +568,17 @@ int WINAPI wWinMain(HINSTANCE h, HINSTANCE, PWSTR cmd, int) {
         L"Startup snapshot is in memory only. Could not write startup-displays.bin.";
     notify(last);
   }
+  if(savedSnapshot&&!(boot&&startup()))displayMemory::resume();
   if(deck>=0) PostMessageW(host,deckMsg,deck,0);
   else if (boot && startup()) {
-    if(savedSnapshot)activate(0);
+    if(savedSnapshot){
+      if(exists(displayMemory::pending())){
+        safety::log(L"Shutdown retry handled by sign-in profile");
+        if(!preferences().shutdownDisplays||(!profiles.front().restores(0)&&profiles.front().screens.empty()))
+          DeleteFileW(displayMemory::pending().c_str());
+      }
+      activate(0,L"sign-in");
+    }
   }
   else if (S(cmd) != L"--tray")
     openUI();
