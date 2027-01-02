@@ -19,10 +19,10 @@ S saveError(LRESULT status) {
     L" is already assigned or unavailable in Windows. Choose another combination.";
   return L"Couldn't save. Wait for switching to finish and try again.";
 }
-LRESULT storeProfiles(const Profiles &next,int retry=0) {
+LRESULT storeProfiles(const Profiles &next,int retry=0,bool clearRules=false) {
   S tmp=settings+L".pending";
   if(!valid(next)||!save(tmp,next))return 0;
-  auto result=SendMessageW(trayWindow(),reloadMsg,retry,0);
+  auto result=SendMessageW(trayWindow(),reloadMsg,retry,clearRules);
   DeleteFileW(tmp.c_str());
   return result;
 }

@@ -5,7 +5,7 @@
 #include <algorithm>
 namespace releases {
 using namespace std;
-constexpr char currentVersion[] = "0.10.0";
+constexpr char currentVersion[] = "0.11.0";
 // Stable sorts after every release candidate of the same version.
 using Version = array<int, 4>;
 bool parseVersion(string s, Version &v) {

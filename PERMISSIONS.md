@@ -28,3 +28,8 @@ The display interruption marker operates independently of logging. A failed or i
 DisplayProfile MAX has no account or telemetry service. It does not upload profiles or logs automatically. Check what is inside a backup, screenshot or report before sharing. See [Security policy](SECURITY.md) for reporting concerns.
 
 Taskbar visibility uses existing Windows shell taskbar windows matched to active display paths. It does not terminate Explorer or alter the Windows auto-hide preference. Original visibility is included in the local recovery snapshot.
+
+
+## Conditions
+
+Enabled rules check the requested Windows states locally. Depending on your choices, these can include running executable paths, foreground process, full-screen window bounds, time since last input, power status, active displays, paired Bluetooth device identifiers, XInput availability and default audio endpoints. The editor also checks conditions for live feedback. Idle detection reads the last input timestamp without reading typed text. Audio conditions do not record sound. Rule names, paths and device IDs can appear in local settings and full backups. Keep backups private.

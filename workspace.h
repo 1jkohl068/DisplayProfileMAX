@@ -32,8 +32,9 @@ void header(){
  SendMessageW(icon,STM_SETICON,(WPARAM)LoadIconW(app,MAKEINTRESOURCEW(1)),0);
  control(597,L"STATIC",L"DisplayProfile MAX",64,16,200,33,SS_OWNERDRAW);
  control(500,L"BUTTON",L"Profiles",291,0,113,65,BS_OWNERDRAW|WS_TABSTOP);
- control(80,L"BUTTON",L"Shortcuts",408,0,113,65,BS_OWNERDRAW|WS_TABSTOP);
- control(89,L"BUTTON",L"Settings",537,0,113,65,BS_OWNERDRAW|WS_TABSTOP);
+ control(642,L"BUTTON",L"Conditions",407,0,139,65,BS_OWNERDRAW|WS_TABSTOP);
+ control(80,L"BUTTON",L"Shortcuts",558,0,113,65,BS_OWNERDRAW|WS_TABSTOP);
+ control(89,L"BUTTON",L"Settings",687,0,113,65,BS_OWNERDRAW|WS_TABSTOP);
  button(598,L"Report a problem",862,14,162);
 }
 HWND listBox(int id,int x,int y,int width,int height,int row){
@@ -138,10 +139,9 @@ void editorFrame(){
 HWND home(){
  label(L"My profiles",22,90,230,34,3);
  button(10,L"+   New profile",18,132,240);
- auto first=listBox(12,14,186,248,313,59);
+ auto first=listBox(12,14,186,248,368,59);
  for(auto&p:profiles)send(12,LB_ADDSTRING,0,(LPARAM)p.name.c_str());
  send(12,LB_SETCURSEL,selected);
- button(11,L"Import profile",18,517,240);
  button(516,L"Undo last switch",18,578,240);
  button(517,L"Reset all functions",18,631,240);
  label(L"",316,87,315,40,1,70);

@@ -5,19 +5,21 @@ DisplayProfile MAX is a lightweight Windows utility that lets you switch between
 **Windows 11 x64** · [Downloads](https://github.com/1jkohl068/DisplayProfileMAX/releases) · [Source license](LICENSE)
 
 > [!IMPORTANT]
-> **DisplayProfile MAX is back in active beta development.** Beta 0.10.0 supersedes RC1–RC3 and the RC4 updater bridge. It includes the release candidate fixes and new display recovery controls.
+> **Beta 0.11.0 adds Conditions.** Automatically switch profiles based on apps, controllers, time, displays, audio and power. This beta supersedes RC1–RC4.
 >
-> **[Download Beta 0.10.0 for Windows 11 x64](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.10.0-beta)**
+> **[Download Beta 0.11.0 for Windows 11 x64](https://github.com/1jkohl068/DisplayProfileMAX/releases/tag/v0.11.0-beta)**
 
-[Full changelog](RELEASE-0.10.0.md) · [Testing checklist](PREVIEW.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
+[Full changelog](RELEASE-0.11.0.md) · [Testing checklist](PREVIEW.md) · [Report bugs/request features](https://forms.gle/aQJszEdCQRHU16uD6)
 
 **Upgrading from RC1–RC3?** Back up settings first. Download the beta directly or use **Settings → Check for updates** to install RC4, then check again from RC4 for the beta. RC4 only bridges the numbering change. Old builds may be unable to read newer profile and backup formats.
 
-**[Download the portable ZIP](https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v0.10.0-beta/DisplayProfileMAX-Beta-0.10.0-portable-win64.zip)** · Extract everything into a writable folder and open **DisplayProfileMAX.exe**. Keep both programs and **Portable.txt** together. No setup or administrator rights are needed to run the app. Profiles and settings stay in the adjacent **Data** folder. To move profiles from an installation, use Edit → Back up settings, exit the installed tray app and use Edit → Restore backup in the portable copy. Portable mode ignores sign-in registration and does not register file associations. Keep a private copy of your Data folder before moving or updating.
+**[Download the portable ZIP](https://github.com/1jkohl068/DisplayProfileMAX/releases/download/v0.11.0-beta/DisplayProfileMAX-Beta-0.11.0-portable-win64.zip)** · Extract everything into a writable folder and open **DisplayProfileMAX.exe**. Keep both programs and **Portable.txt** together. No setup or administrator rights are needed to run the app. Profiles and settings stay in the adjacent **Data** folder. To move profiles from an installation, use Settings → Backups & imports → Back up settings, exit the installed tray app and use Settings → Backups & imports → Restore backup in the portable copy. Portable mode ignores sign-in registration and does not register file associations. Keep a private copy of your Data folder before moving or updating.
 
 [Verify downloads and rebuild](BUILDING.md) · [Windows permissions](PERMISSIONS.md) · [Report a security issue](SECURITY.md)
 
 ## Features
+
+- **Conditions** — drag any of 23 conditions from the searchable sidebar into a named configuration. Combine them with AND or OR, test the result and toggle saved configurations independently. The tray monitors enabled rules while the editor is closed. [Examples and advanced options](RELEASE-0.11.0.md).
 
 - **Quick editing** — select a profile, then click a listed action or choose Edit profile. Expand a category on the right or search by action, description or category. Checkmarks show which actions are configured. Save or save and apply from any editing page.
 - **Appearance** — Dark mode is the initial theme. Settings → General changes the editor, prompts and tray menus between light and dark. Windows controls its own file pickers and notifications.
@@ -154,7 +156,7 @@ For example, a TV profile can switch displays and audio first, then apply a Movi
 
 ## Updates
 
-Choose **Settings → Check for updates**. Beta 0.10.0 ignores the superseded RC1–RC4 builds and checks for newer betas, future candidates and stable releases. Stable versions check only stable releases. This contacts GitHub for [1jkohl068/DisplayProfileMAX](https://github.com/1jkohl068/DisplayProfileMAX/releases). No scheduled checks run in the tray. Portable copies offer to open the release page for a new ZIP. Exit the tray app and update both executables together, preserving Portable.txt and Data. For installed copies, if you approve a newer build, DisplayProfile MAX downloads the installer over HTTPS, checks the SHA-256 digest provided by GitHub, opens setup and requests that the tray app exit. Choose **Update** in setup. If the tray is busy, finish the switch and exit from its menu first. A cancelled setup leaves the installed version in place. Reopen it from Start.
+Choose **Settings → Check for updates**. Beta 0.11.0 ignores the superseded RC1–RC4 builds and checks for newer betas, future candidates and stable releases. Stable versions check only stable releases. This contacts GitHub for [1jkohl068/DisplayProfileMAX](https://github.com/1jkohl068/DisplayProfileMAX/releases). No scheduled checks run in the tray. Portable copies offer to open the release page for a new ZIP. Exit the tray app and update both executables together, preserving Portable.txt and Data. For installed copies, if you approve a newer build, DisplayProfile MAX downloads the installer over HTTPS, checks the SHA-256 digest provided by GitHub, opens setup and requests that the tray app exit. Choose **Update** in setup. If the tray is busy, finish the switch and exit from its menu first. A cancelled setup leaves the installed version in place. Reopen it from Start.
 
 After a successful update, the installer opens the editor in front and starts the tray core. It does not leave the editor permanently on top.
 
