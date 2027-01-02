@@ -1,6 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<rect width="256" height="256" rx="56" fill="#103d39"/>
-<rect x="31" y="43" width="194" height="133" rx="18" stroke="#f5fffa" stroke-width="16" fill="none"/>
-<path d="M78 140V82L128 126L178 82V140" stroke="#68efbf" stroke-width="20" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-<path d="M128 182V209M83 211H173" stroke="#f5fffa" stroke-width="17" stroke-linecap="round"/>
+  <title>DisplayProfile MAX</title>
+  <rect width="256" height="256" rx="56" fill="#103d39"/>
+  <rect x="31" y="43" width="194" height="133" rx="18" stroke="#f5fffa" stroke-width="16" fill="none"/>
+  <path d="M97 77H130C150 77 162 90 162 109.5S150 142 130 142H97Z" fill="none" stroke="#68efbf" stroke-width="16" stroke-linejoin="round"/>
+  <path d="M128 182V209M83 211H173" stroke="#f5fffa" stroke-width="17" stroke-linecap="round"/>
 </svg>
